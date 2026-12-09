@@ -1,0 +1,160 @@
+// Protocol Lab signature: 0e021a63e624fe3fe47fb0043b7b3b6c
+// USB high speed detection handshake (chirp K / KJKJ) after a bus reset.
+{
+  "formatVersion": 1,
+  "name": "USB high speed handshake (chirp)",
+  "description": "A high speed device first plugs in as a full speed device (pull-up on D+). When the host resets it (SE0, both wires low for at least 10 ms) the device answers with a 'chirp K': it drives D- high for 1 to 7 ms. A high speed host replies with alternating chirps, K J K J..., each 40 to 60 us, at least three pairs. When the device has seen them, it removes its pull-up, switches on its 45 ohm terminations, and from then on both talk at 480 Mbit/s with a quiet SE0 idle. A host that does not chirp back stays at full speed, and so does the device. (Times here are in units of 10 us; the wires really swing about 800 mV during the chirps.)",
+  "example": "# host resets the device for 10 ms; the device chirps K; the host chirps K J three times\n# (after this the bus idles in SE0 at high speed, so there is one handshake per run; try PAIRS=6)\nPAIRS=3",
+  "roles": [
+    "host",
+    "device"
+  ],
+  "lines": [
+    {
+      "name": "DP",
+      "drive": "pushpull",
+      "idle": 1,
+      "owner": "device",
+      "color": "#4FC3F7"
+    },
+    {
+      "name": "DM",
+      "drive": "pushpull",
+      "idle": 0,
+      "owner": "device",
+      "color": "#F06292"
+    }
+  ],
+  "timing": {
+    "bitRate": 100000,
+    "frameGap": 20
+  },
+  "electrical": {
+    "supply": 3.3,
+    "capacitance": 50
+  },
+  "encoding": {
+    "type": "nrz"
+  },
+  "conditions": {
+    "RESET": {
+      "caption": "Bus reset: the host drives SE0 (both wires low) for 10 ms.",
+      "steps": [
+        {
+          "set": "DP",
+          "to": 0,
+          "with": {
+            "DM": 0
+          },
+          "hold": 1000,
+          "by": "host",
+          "label": "reset 10 ms"
+        }
+      ]
+    },
+    "CHIRPK": {
+      "caption": "Device chirp K: D- high for 2 ms. It says: I can do high speed.",
+      "steps": [
+        {
+          "set": "DM",
+          "to": 1,
+          "with": {
+            "DP": 0
+          },
+          "hold": 200,
+          "by": "device",
+          "label": "chirp K (device)"
+        },
+        {
+          "set": "DM",
+          "to": 0,
+          "with": {
+            "DP": 0
+          },
+          "hold": 10,
+          "by": "device",
+          "label": "SE0"
+        }
+      ]
+    },
+    "HOSTK": {
+      "caption": "Host chirp K: 50 us of D- high.",
+      "steps": [
+        {
+          "set": "DM",
+          "to": 1,
+          "with": {
+            "DP": 0
+          },
+          "hold": 5,
+          "by": "host",
+          "label": "K"
+        }
+      ]
+    },
+    "HOSTJ": {
+      "caption": "Host chirp J: 50 us of D+ high.",
+      "steps": [
+        {
+          "set": "DP",
+          "to": 1,
+          "with": {
+            "DM": 0
+          },
+          "hold": 5,
+          "by": "host",
+          "label": "J"
+        }
+      ]
+    },
+    "HSIDLE": {
+      "caption": "Done: the device has switched to high speed. Its terminations pull both wires low: the high speed idle (SE0).",
+      "steps": [
+        {
+          "set": "DP",
+          "to": 0,
+          "with": {
+            "DM": 0
+          },
+          "hold": 4,
+          "by": "host",
+          "label": "high speed idle"
+        }
+      ]
+    }
+  },
+  "params": {
+    "PAIRS": {
+      "default": 3,
+      "max": 20,
+      "caption": "How many K-J pairs the host chirps (at least 3)."
+    }
+  },
+  "frame": [
+    {
+      "cond": "RESET"
+    },
+    {
+      "cond": "CHIRPK"
+    },
+    {
+      "repeat": "pairs",
+      "countFrom": "PAIRS",
+      "until": [
+        "HSIDLE"
+      ],
+      "steps": [
+        {
+          "cond": "HOSTK"
+        },
+        {
+          "cond": "HOSTJ"
+        }
+      ],
+      "caption": "The host answers with K-J chirp pairs."
+    },
+    {
+      "cond": "HSIDLE"
+    }
+  ]
+}

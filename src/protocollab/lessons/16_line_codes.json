@@ -1,0 +1,77 @@
+// Lesson 16: line codes. Manchester, pulse-width codes (WS2812, 1-Wire) and the four SPI modes.
+{
+  "formatVersion": 1,
+  "id": "line-codes",
+  "title": "Line codes",
+  "subtitle": "Manchester, LED strips, 1-Wire and SPI modes",
+  "xp": 200,
+  "badge": { "id": "code-collector", "name": "Code Collector", "text": "Met four new ways of putting bits on a wire." },
+  "steps": [
+    {
+      "title": "Manchester: a clock in every bit",
+      "text": "UART puts a bit on the wire as a **level**. Manchester puts it in the **direction of an edge** in the middle of the bit: up is a 1, down is a 0.\n\nThis bus has a receiver whose clock runs **10 % fast** (see the Faults list). A UART would give up after a few bits at that error, but look at the decoded frame.",
+      "setup": { "protocol": "manchester.json", "view": "text", "send": "LEN=2 DATA='O','K'", "run": true, "clearFaults": true, "sampleRate": "off",
+                 "faults": [ { "kind": "clockError", "amount": 10 } ], "granularity": "bit", "step": "end",
+                 "show": { "voltages": false, "busShapes": false, "realEdges": false, "drivers": false },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true, "tab": "Scope" },
+      "spotlight": "scope",
+      "task": { "type": "quiz",
+                "question": "Why does Manchester survive a clock error that breaks UART?",
+                "options": ["Every bit has an edge in its middle, so the receiver lines up again on every bit",
+                            "It uses a higher bit rate", "It has a check byte"],
+                "answer": 1,
+                "explain": "A UART receiver only lines up on the start bit and then counts on its own clock for ten bits. A Manchester receiver lines up on the transition in every single bit, so small clock errors never add up. That is what \"self-clocking\" means.",
+                "hint": "Look at the white dots: they move with the edges." }
+    },
+    {
+      "title": "LED strips: the pulse length is the bit",
+      "text": "A WS2812 (NeoPixel) LED reads each bit from **how long** the line is high: about 0.8 µs is a 1, about 0.4 µs a 0. Every LED takes 24 bits: green, red, blue.\n\nThis LED is off (all zeros). Make it **yellow**: full red and full green, no blue.",
+      "setup": { "protocol": "ws2812.json", "send": "G=0 R=0 B=0", "run": true, "clearFaults": true, "granularity": "bit", "step": "end",
+                 "show": { "busShapes": false }, "tab": "Send" },
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "noErrors": true }, { "field": "G", "equals": "255" }, { "field": "R", "equals": "255" }, { "field": "B", "equals": "0" } ],
+                "show": { "send": "G=255 R=255 B=0" }, "done": "Let there be light!",
+                "explain": "Zoom in on the scope: the first 16 pulses are now long (green and red all ones), the last 8 short (blue zero). The order is green first, which trips up many people.",
+                "hint": "G=255 R=255 B=0" }
+    },
+    {
+      "title": "1-Wire: one line for everything",
+      "text": "1-Wire has one open-drain line. The master starts every bit slot with a low pulse. When it **writes**, a short pulse is a 1 and a long one a 0. When it **reads**, it only makes the short pulse, and the device decides.\n\nLook at the coloured bars under the line: blue is the master, red the device.",
+      "setup": { "protocol": "onewire.json", "send": "ROM=0xCC CMD=0xBE DATA=0x50,0x05", "run": true, "clearFaults": true, "granularity": "field", "step": "end",
+                 "show": { "voltages": false, "busShapes": false, "realEdges": true, "drivers": false }, "tab": "Scope" },
+      "spotlight": "scope",
+      "task": { "type": "quiz",
+                "question": "In a read slot, how does the device send a 0?",
+                "options": ["It keeps the line low after the master's short pulse, past the moment the master looks", "It pulls the line high", "It sends a reset pulse"],
+                "answer": 1,
+                "explain": "The master pulls low for a few µs and lets go. The device either does nothing (the pull-up brings the line high: a 1) or keeps it low until after 15 µs, when the master samples (a 0). The red bars show exactly those stretched pulses.",
+                "hint": "Find a red bar under the DATA bytes." }
+    },
+    {
+      "title": "Who is on the bus?",
+      "text": "With several devices on one wire, the master first has to find their 64-bit ROM codes. **Search ROM** does it bit by bit: all devices send a bit of their code, then its complement, at the same time. Because the line is open-drain, one 0 is enough to pull it low. Then the master writes which way it goes, and devices with the other bit drop out until the next reset.\n\nHere two DS18B20 sensors are found in two passes. The **FOUND** value in the table is each pass's result.",
+      "setup": { "protocol": "onewire.json", "send": "SEARCH=0x83000004F2A63128,0x7B000004F2BB0628", "run": true, "granularity": "field", "step": "end",
+                 "show": { "busShapes": true, "realEdges": false, "drivers": true }, "tab": "Scope" },
+      "spotlight": "scope",
+      "task": { "type": "quiz",
+                "question": "In one round, BIT and CMP are both read as 0. What does that tell the master?",
+                "options": ["Some devices have a 0 there and some a 1: the codes differ at this bit", "No device is on the bus", "All devices have a 0 there"],
+                "answer": 1,
+                "explain": "A device with a 0 pulls BIT low, a device with a 1 pulls CMP low. Both low means both kinds are present: a discrepancy. The master goes the 0 way first and remembers to come back for the 1 way in the next pass. Both reading 1 would mean nobody answered.",
+                "hint": "Who pulls the line low during BIT, and who during CMP?" }
+    },
+    {
+      "title": "SPI modes",
+      "text": "SPI has four modes: **CPOL** says where the clock rests (0 = low, 1 = high), **CPHA** says whether data is read on the first or the second edge of each clock pulse. A master and a slave must use the same mode.\n\nThis is mode 3: the clock rests high.",
+      "setup": { "protocol": "spi_mode3.json", "send": "MOSI=0xA5 MISO=0x3C", "run": true, "clearFaults": true, "granularity": "bit", "step": "end",
+                 "show": { "busShapes": false, "realEdges": false, "clockNumbers": true }, "tab": "Scope" },
+      "spotlight": "scope",
+      "task": { "type": "quiz",
+                "question": "In SPI mode 3 (CPOL = 1, CPHA = 1), when is each bit read?",
+                "options": ["On the rising edge, the second edge of each clock pulse", "On the falling edge", "When CS goes low"],
+                "answer": 1,
+                "explain": "With CPOL = 1 every pulse starts with a falling edge; CPHA = 1 means data changes on that first edge and is read on the second, rising edge. Try the other modes from the protocol list: the bits are the same, only the clock moves.",
+                "hint": "Look at where the white dots sit on SCK." }
+    }
+  ]
+}

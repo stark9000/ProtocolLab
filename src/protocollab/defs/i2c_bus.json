@@ -1,0 +1,90 @@
+// Protocol Lab signature: 0f5ab86255e50d9ad6194e328276d69b
+// I2C with reads, repeated START and three simulated slave chips.
+// Each line in the Send box is one segment: START, address, R/W, ACK, data, then STOP or a repeated START.
+{
+  "formatVersion": 1,
+  "name": "I2C bus (read & write)",
+  "description": "A real I2C bus with three chips and two masters on it: a 24C02 EEPROM at 0x50, a PCF8574 port expander at 0x20 and an LM75 temperature sensor at 0x48. The chips answer by themselves: a wrong address gets a NACK, and the EEPROM returns what you wrote. To read, the master first writes the register or memory address, then sends a repeated START (END=RESTART) and reads with R/W = 1. The slave drives the data; the master acknowledges each byte and sends a NACK after the last one. A slow chip can stretch the clock (STRETCH=200 holds SCL low for 200 us before each byte). Two masters can start together (FROM=master2 WITH=PREV): the first one to send a 1 while the other sends a 0 loses and tries again later.",
+  "example": "# set the EEPROM address pointer to 0, then read 4 bytes back\nADDR=0x50 RW=0 DATA=0x00 END=RESTART\nADDR=0x50 RW=1 READ=4",
+  "roles": ["master", "slave", "master2"],
+  "transmitters": ["master", "master2"],
+  "lines": [
+    { "name": "SCL", "drive": "opendrain", "idle": 1, "owner": "master", "color": "#E0E0E0" },
+    { "name": "SDA", "drive": "opendrain", "idle": 1, "owner": "master", "color": "#FFD54F" }
+  ],
+  "timing": { "bitRate": 100000, "frameGap": 2 },
+  "electrical": { "supply": 3.3, "pullup": 4700, "capacitance": 200, "vih": 0.7, "vil": 0.3 },
+  "encoding": { "type": "clocked", "clock": "SCL", "clockBy": "master",
+                "sampleEdge": "rising", "clockAfterBit": 0 },
+  "params": {
+    "READ": { "default": 1, "max": 256, "caption": "how many bytes the master reads" },
+    "STRETCH": { "default": 0, "max": 2000, "caption": "microseconds the slave holds SCL low before each data byte (clock stretching)" }
+  },
+  "devices": [
+    { "type": "eeprom24c02", "address": "0x50", "name": "EEPROM", "data": "digimetz Protocol Lab" },
+    { "type": "pcf8574", "address": "0x20", "name": "Port expander" },
+    { "type": "lm75", "address": "0x48", "name": "Temp sensor" }
+  ],
+  "conditions": {
+    "START": {
+      "caption": "START: SDA falls while SCL is high. Every chip on the bus starts listening for its address.",
+      "steps": [
+        { "set": "SDA", "to": 0, "hold": 0.5, "label": "SDA low" },
+        { "set": "SCL", "to": 0, "hold": 0.5, "label": "SCL low" }
+      ]
+    },
+    "STOP": {
+      "caption": "STOP: SDA rises while SCL is high. The bus is free again.",
+      "steps": [
+        { "set": "SDA", "to": 0, "hold": 0.5, "label": "SDA low" },
+        { "set": "SCL", "to": 1, "hold": 0.5, "label": "SCL high" },
+        { "set": "SDA", "to": 1, "hold": 0.5, "label": "SDA high" }
+      ]
+    },
+    "RESTART": {
+      "caption": "Repeated START: instead of a STOP, the master releases both lines and starts again straight away. The bus stays claimed, so it can switch from writing to reading without another master getting in.",
+      "followedBy": "START",
+      "steps": [
+        { "set": "SDA", "to": 1, "hold": 0.5, "label": "SDA high" },
+        { "set": "SCL", "to": 1, "hold": 0.5, "label": "SCL high" }
+      ]
+    }
+  },
+  "frame": [
+    { "cond": "START" },
+    { "field": "ADDR", "width": 7, "order": "msb", "line": "SDA", "by": "master",
+      "caption": "The 7-bit address. Only the chip with this address will answer." },
+    { "field": "RW", "width": 1, "line": "SDA", "by": "master",
+      "meaning": { "0": "write", "1": "read" },
+      "caption": "Read/write bit: 0 = the master writes, 1 = the master reads." },
+    { "field": "ACK", "width": 1, "line": "SDA", "by": "slave", "default": 1,
+      "meaning": { "0": "ACK", "1": "NACK" },
+      "caption": "If a chip has this address it pulls SDA low (ACK). If nobody does, the pull-up leaves it high (NACK)." },
+    { "switch": "RW",
+      "cases": {
+        "0": [
+          { "repeat": "write", "count": "auto", "until": ["STOP", "RESTART"],
+            "steps": [
+              { "field": "DATA", "width": 8, "order": "msb", "line": "SDA", "by": "master",
+                "stretch": "STRETCH", "stretchBy": "slave",
+                "caption": "A byte written by the master. For memory chips, the first byte is the address inside the chip." },
+              { "field": "DACK", "width": 1, "line": "SDA", "by": "slave", "default": 1,
+                "meaning": { "0": "ACK", "1": "NACK" },
+                "caption": "The chip acknowledges the byte by pulling SDA low." }
+            ] }
+        ],
+        "1": [
+          { "repeat": "read", "countFrom": "READ", "until": ["STOP", "RESTART"],
+            "steps": [
+              { "field": "RDATA", "width": 8, "order": "msb", "line": "SDA", "by": "slave", "default": "0xFF",
+                "stretch": "STRETCH", "stretchBy": "slave",
+                "caption": "Now the slave drives SDA: a byte read from the chip. The master only drives the clock." },
+              { "field": "MACK", "width": 1, "line": "SDA", "by": "master", "default": 0, "last": 1,
+                "meaning": { "0": "ACK", "1": "NACK (done)" },
+                "caption": "The master acknowledges each byte to ask for more, and sends a NACK after the last one to say \"that's enough\"." }
+            ] }
+        ]
+      } },
+    { "cond": ["STOP", "RESTART"], "name": "END" }
+  ]
+}

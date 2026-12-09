@@ -1,0 +1,53 @@
+// Protocol Lab signature: 2fcc086b72975c5ad526a98a238ea233
+// NEC infrared remote control: pulse distance coding on a 38 kHz carrier.
+{
+  "formatVersion": 1,
+  "name": "NEC infrared (IR remote)",
+  "description": "NEC is the code most cheap IR remote controls use. The remote's LED does not just switch on: it flashes at 38 kHz in bursts, and the receiver module (like a TSOP1838 or VS1838B) turns each burst into a LOW on its output (OUT) and a gap into a HIGH. Timing is counted in units of 562.5 us. A message starts with a 9 ms burst and a 4.5 ms space. Then 32 bits, least significant bit first: every bit is a 562.5 us burst followed by a space; a short space (562.5 us) is a 0, a long one (1687.5 us) is a 1. That is called pulse distance coding. The 32 bits are the address, the address inverted, the command, and the command inverted, so the receiver can check them. A last burst ends the message. While a button is held, the remote sends a short repeat code every 108 ms instead: a 9 ms burst, a 2.25 ms space and one burst.",
+  "example": "# the power button of many cheap remotes: address 0x00, command 0x45\nADDR=0x00 CMD=0x45\n# button still held: a repeat code\nKIND=REPEAT",
+  "roles": ["remote"],
+  "lines": [
+    { "name": "LED", "drive": "pushpull", "idle": 0, "owner": "remote", "color": "#E57373",
+      "carrier": { "of": "OUT", "hz": 38000, "when": 0 } },
+    { "name": "OUT", "drive": "pushpull", "idle": 1, "owner": "remote", "color": "#BA68C8" }
+  ],
+  "timing": { "bitRate": 1777.7778, "frameGap": 70 },
+  "electrical": { "supply": 5.0, "capacitance": 20 },
+  "encoding": { "type": "pulseDistance", "active": 0, "mark": 1, "zero": 1, "one": 3 },
+  "conditions": {
+    "LEAD": {
+      "caption": "Leader: a 9 ms burst (the receiver's automatic gain control settles on it) and a 4.5 ms space: a new message follows.",
+      "steps": [
+        { "set": "OUT", "to": 0, "hold": 16, "label": "9 ms burst" },
+        { "set": "OUT", "to": 1, "hold": 8, "label": "4.5 ms space" }
+      ]
+    },
+    "REPEAT": {
+      "caption": "Repeat code: a 9 ms burst and only a 2.25 ms space. It means: the same button is still held down.",
+      "steps": [
+        { "set": "OUT", "to": 0, "hold": 16, "label": "9 ms burst" },
+        { "set": "OUT", "to": 1, "hold": 4, "label": "2.25 ms space" }
+      ]
+    }
+  },
+  "frame": [
+    { "cond": ["LEAD", "REPEAT"], "name": "KIND",
+      "caption": "A new message (KIND=LEAD) or a repeat code (KIND=REPEAT)." },
+    { "switch": "KIND", "cases": {
+        "0": [
+          { "field": "ADDR", "width": 8, "order": "lsb", "line": "OUT",
+            "caption": "Address of the device the remote is for, least significant bit first." },
+          { "field": "ADDR_INV", "width": 8, "order": "lsb", "line": "OUT", "compute": "invert", "over": ["ADDR"],
+            "caption": "The address again with every bit flipped. The receiver checks that the two match." },
+          { "field": "CMD", "width": 8, "order": "lsb", "line": "OUT",
+            "caption": "The button: every key of the remote has its own command number." },
+          { "field": "CMD_INV", "width": 8, "order": "lsb", "line": "OUT", "compute": "invert", "over": ["CMD"],
+            "caption": "The command with every bit flipped, as a check." }
+        ],
+        "1": []
+      } },
+    { "set": "OUT", "to": 0, "hold": 1, "label": "end burst",
+      "caption": "A last 562.5 us burst, so the space of the last bit has an end." },
+    { "set": "OUT", "to": 1, "hold": 1, "label": "idle" }
+  ]
+}

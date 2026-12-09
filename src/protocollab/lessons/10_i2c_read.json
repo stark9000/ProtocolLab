@@ -1,0 +1,70 @@
+// Lesson 10: reading from I2C chips with a repeated START.
+{
+  "formatVersion": 1,
+  "id": "i2c-read",
+  "title": "I2C: reading from chips",
+  "subtitle": "Repeated START, EEPROM and a temperature sensor",
+  "xp": 150,
+  "badge": { "id": "memory-reader", "name": "Memory Reader", "text": "Wrote to an EEPROM and read it back." },
+  "steps": [
+    {
+      "title": "Real chips on the bus",
+      "text": "This bus has three simulated chips: an **EEPROM at 0x50**, a **port expander at 0x20** and a **temperature sensor at 0x48**. They answer by themselves, so a wrong address really gets a NACK.\n\nTo read, the master first **writes** where it wants to read from, then sends a **repeated START** instead of a STOP, and reads.",
+      "setup": { "protocol": "i2c_bus.json",
+                 "send": "# set the EEPROM address pointer to 0, then read 4 bytes back\nADDR=0x50 RW=0 DATA=0x00 END=RESTART\nADDR=0x50 RW=1 READ=4",
+                 "run": true, "granularity": "field", "step": "start",
+                 "show": { "voltages": true, "realEdges": true, "busShapes": false, "drivers": true, "markers": true },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true },
+      "spotlight": "scope"
+    },
+    {
+      "title": "Find the repeated START",
+      "text": "Step (by field) to the end of the first segment. Instead of a STOP there is a **RESTART**: the master keeps the bus and starts again straight away.",
+      "spotlight": "step",
+      "task": { "type": "reach", "field": "RESTART", "done": "Repeated START!",
+                "explain": "SDA goes high while SCL is low, then a new START follows at once. Nobody else can take the bus in between.",
+                "hint": "It comes right after the DACK of the first segment." }
+    },
+    {
+      "title": "Now the slave talks",
+      "text": "Keep stepping into the second segment, to the first byte that is **read** (RDATA).",
+      "spotlight": "step",
+      "task": { "type": "reach", "field": "RDATA", "done": "Data from the chip!",
+                "explain": "Look at the driver traces under SDA: now the slave (red) drives the data, and the master only drives the clock." }
+    },
+    {
+      "title": "Who says when to stop?",
+      "task": { "type": "quiz",
+                "question": "After the last byte, the master sends a NACK. Why?",
+                "options": ["To tell the slave to stop sending, so the master can send STOP",
+                            "Because the data was wrong",
+                            "Because the slave asked for it"],
+                "answer": 1,
+                "explain": "During a read the slave drives SDA. The master's NACK makes the slave let go of SDA, so the master can create the STOP.",
+                "hint": "Who is driving SDA during a read?" }
+    },
+    {
+      "title": "Write, then read it back",
+      "text": "Store **Hi** in the EEPROM at address **0x10**, then read those 2 bytes back.\n\nThat is three lines: a write (address 0x10, then the bytes), a write of just the address ending in `END=RESTART`, and a read with `READ=2`.",
+      "setup": { "tab": "Send" },
+      "spotlight": "send",
+      "task": { "type": "decoded",
+                "checks": [ { "field": "RDATA", "equals": "'H'" }, { "field": "RDATA", "equals": "'i'" }, { "noErrors": true } ],
+                "show": { "send": "ADDR=0x50 RW=0 DATA=0x10,'H','i'\nADDR=0x50 RW=0 DATA=0x10 END=RESTART\nADDR=0x50 RW=1 READ=2" },
+                "done": "Stored and read back!",
+                "explain": "The About tab shows what each chip did, and the EEPROM's memory after the run.",
+                "hint": "Line 1: ADDR=0x50 RW=0 DATA=0x10,'H','i'   Line 2: ADDR=0x50 RW=0 DATA=0x10 END=RESTART   Line 3: ADDR=0x50 RW=1 READ=2" }
+    },
+    {
+      "title": "Read the temperature",
+      "text": "The sensor at **0x48** keeps the temperature in register 0, as 2 bytes. Read them: write register 0, repeated START, read 2 bytes.",
+      "spotlight": "send",
+      "task": { "type": "decoded",
+                "checks": [ { "field": "RDATA", "equals": "0x19" }, { "noErrors": true } ],
+                "show": { "send": "ADDR=0x48 RW=0 DATA=0 END=RESTART\nADDR=0x48 RW=1 READ=2" },
+                "done": "25.5 °C!",
+                "explain": "0x19 = 25 degrees, and the top bit of 0x80 adds half a degree: 25.5 °C.",
+                "hint": "ADDR=0x48 RW=0 DATA=0 END=RESTART, then ADDR=0x48 RW=1 READ=2" }
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+// Lesson 3: parity and catching errors.
+{
+  "formatVersion": 1,
+  "id": "parity",
+  "title": "Parity detective",
+  "subtitle": "One extra bit that catches mistakes",
+  "xp": 100,
+  "badge": { "id": "parity-detective", "name": "Parity Detective", "text": "Caught a wrong parity bit." },
+  "steps": [
+    {
+      "title": "One extra bit",
+      "text": "UART 8E1 adds a **parity bit** after the data. With **even** parity it is chosen so the total number of 1 bits (data + parity) is even.\n\nIf noise flips one bit, the count becomes odd and the receiver knows something went wrong.",
+      "setup": { "protocol": "uart_8e1.json", "send": "DATA='A'", "run": true, "granularity": "field", "step": "start",
+                 "show": { "voltages": true, "busShapes": false, "drivers": false }, "electrical": { "reset": true },
+                 "hideDecoded": false, "clearBreakpoints": true },
+      "spotlight": "scope"
+    },
+    {
+      "title": "Work it out",
+      "text": "'A' is 0x41 = `01000001` in binary.",
+      "task": { "type": "quiz",
+                "question": "With even parity, what is the parity bit for 0x41?",
+                "options": ["0", "1"],
+                "answer": 1,
+                "explain": "01000001 already has two 1 bits, which is even, so the parity bit is 0.",
+                "hint": "Count the 1s in 01000001." }
+    },
+    {
+      "title": "Break it on purpose",
+      "text": "Send 'A' with the **wrong** parity bit. Add `PARITY=1` to the line and press **Run**.\n\nThe app normally works out the parity for you; setting it by hand lets you fake a transmission error.",
+      "setup": { "tab": "Send" },
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "anyError": true } ],
+                "show": { "send": "DATA='A' PARITY=1" }, "done": "Error caught!",
+                "hint": "The line should read: DATA='A' PARITY=1" }
+    },
+    {
+      "title": "See what the receiver says",
+      "text": "Step (by field) to the **PARITY** field and read the caption in red.",
+      "setup": { "granularity": "field", "step": "start" },
+      "spotlight": "step",
+      "task": { "type": "reach", "field": "PARITY", "done": "Gotcha!",
+                "explain": "The receiver counted the 1s itself and found the parity does not match, so it flags the byte." }
+    },
+    {
+      "title": "Limits of parity",
+      "task": { "type": "quiz",
+                "question": "A single parity bit can...",
+                "options": ["detect any single flipped bit", "detect every possible error", "tell you which bit flipped"],
+                "answer": 1,
+                "explain": "If two bits flip, the count is even again and parity misses it. It also cannot say which bit changed. Checksums and CRCs do better.",
+                "hint": "What happens to an even count if two bits change?" }
+    }
+  ]
+}

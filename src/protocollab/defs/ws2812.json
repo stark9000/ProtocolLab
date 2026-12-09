@@ -1,0 +1,32 @@
+// Protocol Lab signature: 982183ca79860f57bb83610841d030f3
+// WS2812 / NeoPixel LEDs: one data line, the length of each high pulse is the bit.
+{
+  "formatVersion": 1,
+  "name": "WS2812 LEDs",
+  "description": "WS2812 (NeoPixel) LEDs take 24 bits each, in the order green, red, blue, most significant bit first. Every bit lasts 1.25 us and starts with a high pulse: a long pulse (about 0.8 us) is a 1, a short one (about 0.4 us) is a 0. The first LED keeps the first 24 bits and passes the rest on, so the next LED gets the next 24. After the last LED the line stays low for at least 50 us: that reset tells all LEDs to show their new colours. The timing is tight, which is why the Arduino libraries turn interrupts off while sending.",
+  "example": "# three LEDs: red, green, blue\nG=0,255,0 R=255,0,0 B=0,0,255",
+  "roles": ["controller"],
+  "lines": [
+    { "name": "DIN", "drive": "pushpull", "idle": 0, "owner": "controller", "color": "#FF8A65" }
+  ],
+  "timing": { "bitRate": 800000, "frameGap": 2 },
+  "electrical": { "supply": 5.0, "capacitance": 30 },
+  "encoding": { "type": "pulse", "active": 1, "one": 0.64, "zero": 0.32, "sampleAt": 0.5 },
+  "conditions": {
+    "RESET": {
+      "caption": "Reset (latch): the line stays low for 50 us or more, and every LED shows the colour it received.",
+      "steps": [ { "set": "DIN", "to": 0, "hold": 44, "label": "reset 55 us" } ]
+    }
+  },
+  "frame": [
+    { "set": "DIN", "to": 1, "hold": 0.02, "label": "Start",
+      "caption": "The line goes high: the first bit's pulse begins." },
+    { "repeat": "leds", "count": "auto",
+      "steps": [
+        { "field": "G", "width": 8, "order": "msb", "line": "DIN", "caption": "Green, 0 to 255." },
+        { "field": "R", "width": 8, "order": "msb", "line": "DIN", "caption": "Red, 0 to 255." },
+        { "field": "B", "width": 8, "order": "msb", "line": "DIN", "caption": "Blue, 0 to 255." }
+      ] },
+    { "cond": "RESET" }
+  ]
+}

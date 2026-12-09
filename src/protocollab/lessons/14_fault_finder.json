@@ -1,0 +1,62 @@
+// Lesson 14: fault finder. Hidden faults to diagnose, and a logic analyzer that samples too slowly.
+{
+  "formatVersion": 1,
+  "id": "fault-finder",
+  "title": "Fault finder",
+  "subtitle": "Hands on: diagnose a broken bus",
+  "xp": 220,
+  "badge": { "id": "bus-doctor", "name": "Bus Doctor", "text": "Found a bad clock, a missing pull-up and a slow logic analyzer." },
+  "steps": [
+    {
+      "title": "Something is wrong",
+      "text": "A UART link sends **Hi**, but the receiver reads rubbish. Something has been injected into this bus, and it is hidden from you.\n\nLook closely at the **white dots**: they show where the receiver samples each bit. Are they in the middle of the bits?",
+      "setup": { "protocol": "uart_8n1.json", "view": "text", "send": "DATA='H'\nDATA='i'", "run": true, "clearFaults": true,
+                 "sampleRate": "off", "faults": [ { "kind": "clockError", "amount": 9, "hidden": true } ],
+                 "granularity": "bit", "step": "end", "show": { "voltages": false, "busShapes": false, "realEdges": false },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true, "tab": "Scope" },
+      "spotlight": "scope"
+    },
+    {
+      "title": "Diagnosis 1",
+      "task": { "type": "quiz",
+                "question": "The sample dots start in the middle of each bit and slide further right with every bit. What is wrong?",
+                "options": ["The receiver's clock is too fast or slow (wrong baud rate)", "A glitch on TX", "The pull-up resistor is missing", "TX is stuck low"],
+                "answer": 1,
+                "explain": "UART has no clock wire: both sides must agree on the bit time. If the receiver's clock is off, the error adds up bit by bit. About 5 % over a 10-bit frame is the limit; this one is 9 %.",
+                "hint": "A glitch would hit one place. Here the error grows along the byte." }
+    },
+    {
+      "title": "Fix it",
+      "text": "Remove the fault: in the **Faults** list of the Scope tab, untick it or press the reset button next to the list.",
+      "spotlight": "faults",
+      "task": { "type": "decoded", "checks": [ { "noErrors": true }, { "frames": 2 }, { "field": "DATA", "equals": "0x69", "frame": 2 } ],
+                "show": { "clearFaults": true }, "done": "Clock fixed!",
+                "explain": "In real life you would set both sides to the same baud rate, or use a crystal instead of a rough RC oscillator." }
+    },
+    {
+      "title": "Case 2: an I2C bus",
+      "text": "Next patient: an I2C bus where nothing works. Look at the shape of the edges on **SDA** and **SCL**.",
+      "setup": { "protocol": "i2c_write.json", "view": "text", "send": "ADDR=0x20 DATA=0x55", "run": true, "clearFaults": true,
+                 "faults": [ { "kind": "noPullup", "hidden": true } ], "step": "end",
+                 "show": { "voltages": true, "realEdges": true, "busShapes": false } },
+      "spotlight": "scope",
+      "task": { "type": "quiz",
+                "question": "The lines fall fast but crawl up very slowly and never reach the upper dashed line. What is wrong?",
+                "options": ["A glitch on SDA", "The pull-up resistors are missing", "The clock is too fast", "SDA is stuck low"],
+                "answer": 2,
+                "explain": "Open-drain chips only pull lines low. Something must pull them back up: the pull-up resistors. Without them only tiny leakage currents do it, far too slowly.",
+                "hint": "What brings an open-drain line back high?" }
+    },
+    {
+      "title": "Case 3: the logic analyzer",
+      "text": "Last one: the bus is fine, but your **logic analyzer** samples only **500 kHz**, on an SPI bus clocked at **1 MHz**. The dashed blue trace is what it captured.\n\nRaise the **Sample rate** in the Scope tab until the capture decodes cleanly.",
+      "setup": { "protocol": "spi_mode0.json", "view": "text", "send": "MOSI=0x5A MISO=0xA5", "run": true, "clearFaults": true,
+                 "sampleRate": "500 kHz", "show": { "voltages": false, "realEdges": false, "busShapes": true } },
+      "spotlight": "sampler",
+      "task": { "type": "decoded", "checks": [ { "noErrors": true }, { "field": "MOSI", "equals": "0x5A" } ],
+                "show": { "sampleRate": "20 MHz" }, "done": "Captured!",
+                "explain": "A logic analyzer only sees the wire at its sample points. Pulses shorter than the gap between samples can vanish. Sample at least 4 times faster than the fastest signal; 10 times is comfortable.",
+                "hint": "Try 10 MHz or 20 MHz." }
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+// Protocol Lab signature: f05d9eb169fe241c2aa42b61d62d7b2e
+// CAN 2.0 data and remote frames, standard (11-bit) and extended (29-bit) IDs.
+// One bus line: dominant (0) wins over recessive (1), like a wired-AND.
+{
+  "formatVersion": 1,
+  "name": "CAN bus",
+  "description": "CAN is a multi-master bus used in cars and machines. Every node can start a frame when the bus is free. A dominant bit (0) always wins over a recessive bit (1), so when two nodes start together the one with the lower ID wins (arbitration) and the other simply stops and tries again later. After five equal bits the sender inserts an opposite stuff bit, so receivers always have edges to stay in step. A CRC-15 protects the frame, and every receiver that got it right pulls the ACK slot dominant.",
+  "example": "# a data frame: ID 0x123 with 2 bytes\nID=0x123 DLC=2 DATA=0x11,0x22\n# arbitration: nodeA and nodeB start at the same moment; the lower ID wins\nID=0x65 DLC=1 DATA=0xAA\nID=0x64 DLC=1 DATA=0xBB FROM=nodeB WITH=PREV",
+  "roles": ["nodeA", "nodeB", "receivers"],
+  "transmitters": ["nodeA", "nodeB"],
+  "errors": "can",
+  "lines": [
+    { "name": "CAN", "drive": "opendrain", "idle": 1, "owner": "nodeA", "color": "#4DD0E1" }
+  ],
+  "timing": { "bitRate": 125000, "frameGap": 3 },
+  "electrical": { "supply": 5.0, "pullup": 60, "capacitance": 100, "vih": 0.7, "vil": 0.3 },
+  "encoding": { "type": "nrz", "stuffAfter": 5 },
+  "frame": [
+    { "set": "CAN", "to": 0, "hold": 1, "by": "nodeA", "label": "SOF",
+      "caption": "Start of frame: one dominant bit. Every node synchronises to this falling edge." },
+    { "field": "ID", "width": 11, "order": "msb", "line": "CAN", "by": "nodeA",
+      "caption": "The identifier. It says what the message is, not who it is for. During arbitration a lower ID wins, because its first different bit is a dominant 0." },
+    { "field": "RTR", "width": 1, "line": "CAN", "by": "nodeA",
+      "meaning": { "0": "data frame", "1": "remote / SRR" },
+      "caption": "0 = data frame. 1 = remote frame (a request for data). In extended frames this bit is SRR and must be 1." },
+    { "field": "IDE", "width": 1, "line": "CAN", "by": "nodeA",
+      "meaning": { "0": "standard 11-bit ID", "1": "extended 29-bit ID" },
+      "caption": "Identifier extension: 0 = standard frame, 1 = 18 more ID bits follow." },
+    { "switch": "IDE",
+      "cases": {
+        "0": [
+          { "field": "R0", "width": 1, "line": "CAN", "by": "nodeA", "caption": "Reserved bit, sent as 0." },
+          { "field": "DLC", "width": 4, "order": "msb", "line": "CAN", "by": "nodeA",
+            "caption": "Data length code: how many data bytes follow (0 to 8)." },
+          { "switch": "RTR",
+            "cases": {
+              "0": [
+                { "repeat": "data", "countFrom": "DLC", "countMax": 8,
+                  "steps": [
+                    { "field": "DATA", "width": 8, "order": "msb", "line": "CAN", "by": "nodeA",
+                      "caption": "A data byte, most significant bit first." }
+                  ] }
+              ]
+            } }
+        ],
+        "1": [
+          { "field": "EID", "width": 18, "order": "msb", "line": "CAN", "by": "nodeA",
+            "caption": "The 18 extra identifier bits of an extended frame." },
+          { "field": "RTR2", "width": 1, "line": "CAN", "by": "nodeA",
+            "meaning": { "0": "data frame", "1": "remote frame" },
+            "caption": "The real RTR bit of an extended frame." },
+          { "field": "R1", "width": 1, "line": "CAN", "by": "nodeA", "caption": "Reserved bit." },
+          { "field": "R0", "width": 1, "line": "CAN", "by": "nodeA", "caption": "Reserved bit." },
+          { "field": "DLC", "width": 4, "order": "msb", "line": "CAN", "by": "nodeA",
+            "caption": "Data length code: how many data bytes follow (0 to 8)." },
+          { "switch": "RTR2",
+            "cases": {
+              "0": [
+                { "repeat": "data", "countFrom": "DLC", "countMax": 8,
+                  "steps": [
+                    { "field": "DATA", "width": 8, "order": "msb", "line": "CAN", "by": "nodeA",
+                      "caption": "A data byte, most significant bit first." }
+                  ] }
+              ]
+            } }
+        ]
+      } },
+    { "field": "CRC", "width": 15, "order": "msb", "line": "CAN", "by": "nodeA",
+      "compute": "crc15can", "over": ["ID", "RTR", "IDE", "EID", "RTR2", "R1", "R0", "DLC", "DATA"],
+      "caption": "CRC-15 over everything from the start of frame to the last data bit. Every receiver works it out too and compares." },
+    { "field": "CRCDEL", "width": 1, "line": "CAN", "by": "nodeA", "default": 1, "stuff": false,
+      "caption": "CRC delimiter: always recessive. From here on there is no bit stuffing." },
+    { "field": "ACK", "width": 1, "line": "CAN", "by": "receivers", "default": 0, "stuff": false,
+      "meaning": { "0": "ACK", "1": "NACK (nobody listening)" },
+      "caption": "ACK slot: the sender sends recessive, and every node that received the frame correctly pulls the bus dominant." },
+    { "field": "ACKDEL", "width": 1, "line": "CAN", "by": "nodeA", "default": 1, "stuff": false,
+      "caption": "ACK delimiter: recessive." },
+    { "set": "CAN", "to": 1, "hold": 7, "by": "nodeA", "stuff": false, "label": "EOF",
+      "caption": "End of frame: seven recessive bits." }
+  ]
+}

@@ -1,0 +1,43 @@
+// Lesson 8: breakpoints.
+{
+  "formatVersion": 1,
+  "id": "breakpoints",
+  "title": "Bug hunting with breakpoints",
+  "subtitle": "Jump straight to the problem",
+  "xp": 100,
+  "badge": { "id": "bug-hunter", "name": "Bug Hunter", "text": "Used a breakpoint to find a NACK." },
+  "steps": [
+    {
+      "title": "Too much to step through",
+      "text": "Four I2C transactions were sent, and one of them failed. Stepping through every bit would take ages.\n\nA **breakpoint** stops at exactly the thing you are looking for.",
+      "setup": { "protocol": "i2c_write.json",
+                 "send": "ADDR=0x20 DATA=0x11\nADDR=0x21 DATA=0x22\nADDR=0x27 ACK=1\nADDR=0x20 DATA=0x44",
+                 "run": true, "granularity": "field", "step": "start",
+                 "show": { "voltages": true, "realEdges": true, "busShapes": false, "drivers": false },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true, "tab": "Breaks" },
+      "spotlight": "tab:Breaks"
+    },
+    {
+      "title": "Set a trap",
+      "text": "In the **Breaks** tab, choose **NACK** and press **Add breakpoint**. Then press the **continue** button (play with a red dot, or F8) to jump straight to it.",
+      "spotlight": "continue",
+      "task": { "type": "reach", "nack": true, "done": "Caught it!",
+                "explain": "Breakpoints check what is really on the wire, so they find the real NACK, whatever was typed.",
+                "hint": "Breaks tab: Stop at = NACK, Add breakpoint. Then the continue button." }
+    },
+    {
+      "title": "Read the evidence",
+      "text": "Look at the step line above the caption, or at the table.",
+      "task": { "type": "quiz",
+                "question": "Which transaction had the NACK?",
+                "options": ["Frame 1", "Frame 2", "Frame 3", "Frame 4"],
+                "answer": 3,
+                "explain": "Frame 3 asked for address 0x27, and nobody answered.",
+                "hint": "The highlighted table row shows its frame." }
+    },
+    {
+      "title": "More traps",
+      "text": "You can also break on **any error**, on a value (right-click a field: \"Break whenever ADDR = 0x27\"), on every **STOP**, at a time, or press **F9** on any step."
+    }
+  ]
+}

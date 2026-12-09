@@ -1,0 +1,25 @@
+// Protocol Lab signature: d426a1da15303c54dd4259b526247fed
+// UART with even parity: shows a computed field.
+{
+  "formatVersion": 1,
+  "name": "UART 8E1",
+  "description": "Like 8N1, plus an even parity bit after the data. The parity bit is chosen so the total number of 1 bits (data + parity) is even, which lets the receiver detect any single flipped bit.",
+  "example": "DATA='A'\nDATA='A' PARITY=1   # wrong parity on purpose: the decoder catches it",
+  "roles": ["tx"],
+  "lines": [
+    { "name": "TX", "drive": "pushpull", "idle": 1, "color": "#4FC3F7" }
+  ],
+  "timing": { "bitRate": 9600, "frameGap": 1 },
+  "electrical": { "supply": 5.0, "capacitance": 50 },
+  "encoding": { "type": "nrz" },
+  "frame": [
+    { "set": "TX", "to": 0, "hold": 1, "label": "Start",
+      "caption": "Start bit: the line goes low for one bit time." },
+    { "field": "DATA", "width": 8, "order": "lsb", "line": "TX",
+      "caption": "Data bits, least significant bit first." },
+    { "field": "PARITY", "width": 1, "line": "TX", "compute": "parityEven", "over": ["DATA"],
+      "caption": "Even parity: 1 if the data has an odd number of 1 bits, so the total becomes even." },
+    { "set": "TX", "to": 1, "hold": 1, "label": "Stop",
+      "caption": "Stop bit: the line returns high." }
+  ]
+}

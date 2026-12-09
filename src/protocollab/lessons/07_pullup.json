@@ -1,0 +1,46 @@
+// Lesson 7: pull-up resistors, capacitance and rise time.
+{
+  "formatVersion": 1,
+  "id": "pullups",
+  "title": "Pull-ups and rise time",
+  "subtitle": "Break the bus, then fix it",
+  "xp": 120,
+  "badge": { "id": "rise-time-tamer", "name": "Rise Time Tamer", "text": "Broke and fixed an I2C bus with a resistor." },
+  "steps": [
+    {
+      "title": "Why the edges are curved",
+      "text": "On an open-drain line, going **low** is fast: a transistor pulls it down. Going **high** is slow: only the pull-up resistor charges the wire's capacitance.\n\nThe curve follows τ = R·C. The receiver only reads a 1 once the voltage passes **VIH**, the upper dashed line.",
+      "setup": { "protocol": "i2c_write.json", "send": "ADDR=0x20 DATA=0x55,0xAA", "run": true, "granularity": "field", "step": "end",
+                 "show": { "voltages": true, "realEdges": true, "busShapes": false, "drivers": false },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true, "tab": "Scope" },
+      "spotlight": "scope"
+    },
+    {
+      "title": "Break it!",
+      "text": "In the **Scope** tab, make the pull-up weaker (a bigger resistor, e.g. **47 kΩ**) or the capacitance bigger (e.g. **400 pF**) until the frames turn **red**.\n\nWatch the Time-to-VIH line turn red, too.",
+      "spotlight": "tab:Scope",
+      "task": { "type": "decoded", "checks": [ { "anyError": true } ],
+                "show": { "pullup": 47000, "capacitance": 400 }, "done": "Bus broken!",
+                "explain": "The edges are now so slow that SDA and SCL do not reach VIH before they are sampled, so the bits are read wrong.",
+                "hint": "Pull-up 47 and capacitance 400 will do it." }
+    },
+    {
+      "title": "Fix it",
+      "text": "Now repair the bus: use a **stronger** pull-up (a smaller resistor, like 2.2 kΩ) and/or less capacitance, until everything decodes cleanly again.",
+      "spotlight": "tab:Scope",
+      "task": { "type": "decoded", "checks": [ { "noErrors": true }, { "field": "DATA", "equals": "0xAA" } ],
+                "show": { "pullup": 2200, "capacitance": 200 }, "done": "Fixed!",
+                "explain": "This is why I2C datasheets give a maximum rise time, and why faster I2C needs smaller pull-ups.",
+                "hint": "Try a pull-up of 2.2 and capacitance of 200." }
+    },
+    {
+      "title": "Why it works",
+      "task": { "type": "quiz",
+                "question": "Why does a smaller pull-up resistor make edges faster?",
+                "options": ["It charges the line capacitance faster (smaller τ = R·C)", "It makes the master drive harder", "It changes the bit rate"],
+                "answer": 1,
+                "explain": "Less resistance means more current into the same capacitance, so the voltage rises sooner. The cost: more current flows when a device pulls the line low.",
+                "hint": "Look at the formula in the Scope tab." }
+    }
+  ]
+}

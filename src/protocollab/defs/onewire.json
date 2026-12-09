@@ -1,0 +1,62 @@
+// Protocol Lab signature: dd42ba7d8ef44ba2d261b45f81e6ae98
+// 1-Wire (Dallas/Maxim): one open-drain line, time slots, a reset and a presence pulse.
+{
+  "formatVersion": 1,
+  "name": "1-Wire",
+  "description": "1-Wire uses a single open-drain line for data (and often power). The master starts every exchange with a long reset pulse; each device answers with a presence pulse. After that every bit is a time slot of about 70 us that the master starts by pulling the line low. Writing a 1: the master lets go after a few us. Writing a 0: it holds the line low for about 60 us. Reading: the master pulls low briefly and lets go; the device keeps the line low for a 0 or leaves it for a 1, and the master looks at the line 15 us into the slot. Bytes go least significant bit first. Example: a DS18B20 temperature sensor, Skip ROM (0xCC) then Read Scratchpad (0xBE). With several devices on the bus the master first finds their 64-bit ROM codes with Search ROM (0xF0): for every bit all devices send the bit and its complement at once, and the master says which way it goes; devices that do not match drop out. Write SEARCH= and the devices' ROM codes, and the app plays the whole search, one pass per device found.",
+  "example": "# read a DS18B20: Skip ROM, Read Scratchpad; it answers 0x0550 = 85.0 C (its power-on value)\nROM=0xCC CMD=0xBE DATA=0x50,0x05,0x4B,0x46,0x7F,0xFF,0x0C,0x10,0x1C\n# start a temperature conversion: no data comes back\nROM=0xCC CMD=0x44\n# find the ROM codes of three devices on the bus (two DS18B20, one DS18S20)\nSEARCH=0x83000004F2A63128,0x7B000004F2BB0628,0xC500000801B5C910",
+  "roles": ["master", "slave"],
+  "macros": { "SEARCH": "onewireSearch" },
+  "lines": [
+    { "name": "DQ", "drive": "opendrain", "idle": 1, "owner": "master", "color": "#AED581" }
+  ],
+  "timing": { "bitRate": 14286, "frameGap": 2 },
+  "electrical": { "supply": 5.0, "pullup": 4700, "capacitance": 500, "vih": 0.7, "vil": 0.3 },
+  "encoding": { "type": "pulse", "active": 0, "one": 0.09, "zero": 0.86, "sampleAt": 0.21, "slotBy": "master" },
+  "conditions": {
+    "RESET": {
+      "caption": "Reset and presence: the master pulls the line low for 480 us, lets go, and a device answers by pulling it low for about 140 us. Now the master knows somebody is there.",
+      "steps": [
+        { "set": "DQ", "to": 0, "hold": 6.86, "by": "master", "label": "reset 480 us" },
+        { "set": "DQ", "to": 1, "hold": 0.5, "by": "master", "label": "let go" },
+        { "set": "DQ", "to": 0, "hold": 2, "by": "slave", "label": "presence" },
+        { "set": "DQ", "to": 1, "hold": 3.5, "by": "slave", "label": "recovery" }
+      ]
+    },
+    "IDLE": {
+      "caption": "No more slots: the line stays high.",
+      "steps": [ { "set": "DQ", "to": 1, "hold": 0.08, "by": "master", "label": "idle" } ]
+    }
+  },
+  "frame": [
+    { "cond": "RESET" },
+    { "field": "ROM", "width": 8, "order": "lsb", "line": "DQ", "by": "master",
+      "meaning": { "0xCC": "Skip ROM (talk to every device)", "0x33": "Read ROM", "0x55": "Match ROM", "0xF0": "Search ROM" },
+      "caption": "ROM command, least significant bit first. Skip ROM (0xCC) talks to the only device on the bus." },
+    { "switch": "ROM", "cases": {
+        "0xF0": [
+          { "repeat": "search", "count": 64, "join": { "field": "DIR", "as": "FOUND" },
+            "caption": "Search ROM: 64 rounds of bit, complement, direction. The directions together are the ROM code found.",
+            "steps": [
+              { "field": "BIT", "width": 1, "line": "DQ", "by": "slave", "default": 1,
+                "caption": "Every device still taking part sends this bit of its ROM code. Open-drain: one 0 is enough to make it 0." },
+              { "field": "CMP", "width": 1, "line": "DQ", "by": "slave", "default": 1,
+                "caption": "Now they send the complement. BIT=0 CMP=1: all have 0. BIT=1 CMP=0: all have 1. Both 0: some have 0 and some 1 (a discrepancy). Both 1: nobody is there." },
+              { "field": "DIR", "width": 1, "line": "DQ", "by": "master",
+                "caption": "The master writes the direction it takes. Devices with the other bit stop taking part until the next reset." }
+            ] }
+        ]
+      },
+      "else": [
+        { "field": "CMD", "width": 8, "order": "lsb", "line": "DQ", "by": "master",
+          "meaning": { "0x44": "Convert T", "0xBE": "Read scratchpad", "0x4E": "Write scratchpad", "0xB4": "Read power supply" },
+          "caption": "Function command, least significant bit first." },
+        { "repeat": "data", "count": "auto",
+          "steps": [
+            { "field": "DATA", "width": 8, "order": "lsb", "line": "DQ", "by": "slave", "default": "0xFF",
+              "caption": "Read slots: the master starts each one with a short low pulse; the device stretches it to send a 0." }
+          ] }
+      ] },
+    { "cond": "IDLE" }
+  ]
+}

@@ -1,0 +1,56 @@
+// Lesson 2: UART framing.
+{
+  "formatVersion": 1,
+  "id": "uart-letter-a",
+  "title": "UART: the letter A",
+  "subtitle": "Start bit, 8 data bits, stop bit",
+  "xp": 100,
+  "badge": { "id": "first-byte", "name": "First Byte", "text": "Sent and read your own UART bytes." },
+  "steps": [
+    {
+      "title": "A wire with no clock",
+      "text": "UART has **no clock line**. Both sides simply agree on the speed (here 9600 bits per second).\n\nThe line rests **high**. To start a byte, the sender pulls it **low** for one bit time: the **start bit**. The receiver times every following bit from that falling edge.",
+      "setup": { "protocol": "uart_8n1.json", "send": "DATA=0x41", "run": true, "granularity": "bit", "step": "start",
+                 "show": { "voltages": true, "busShapes": false, "drivers": false }, "electrical": { "reset": true },
+                 "hideDecoded": false, "clearBreakpoints": true },
+      "spotlight": "scope"
+    },
+    {
+      "title": "Find the data",
+      "text": "Step past the start bit until you reach the first **data bit**.",
+      "spotlight": "step",
+      "task": { "type": "reach", "field": "DATA", "done": "Found it!",
+                "explain": "That is bit 0 of the data. 0x41 is 01000001 in binary, so bit 0 is a 1.",
+                "hint": "The start bit is the first step. The next one is data." }
+    },
+    {
+      "title": "Which end comes first?",
+      "text": "Keep stepping through the 8 data bits and read the captions.",
+      "spotlight": "step",
+      "task": { "type": "quiz",
+                "question": "UART sends the data bits...",
+                "options": ["least significant bit (bit 0) first", "most significant bit (bit 7) first", "all at the same time"],
+                "answer": 1,
+                "explain": "LSB first: on the wire, 0x41 = 01000001 appears as 1, 0, 0, 0, 0, 0, 1, 0.",
+                "hint": "Look at the caption of the first data bit: which bit number is it?" }
+    },
+    {
+      "title": "Your turn: send a Z",
+      "text": "Change the Send box so the receiver gets the letter **Z**, then press **Run**.\n\nYou can write values as `90`, `0x5A`, `0b01011010` or `'Z'`.",
+      "setup": { "tab": "Send" },
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "field": "DATA", "equals": "0x5A" } ],
+                "show": { "send": "DATA='Z'" }, "done": "Z received!",
+                "hint": "Type DATA='Z' (with the quotes) and press Run." }
+    },
+    {
+      "title": "Whole words",
+      "text": "Each byte is its own frame, ending with a high **stop bit** so the next start bit can be seen again.\n\nSend the word **Hi**: two frames, H then i. Tip: a line `text: Hi` sends one frame per character.",
+      "spotlight": "send",
+      "task": { "type": "decoded",
+                "checks": [ { "frames": 2 }, { "field": "DATA", "equals": "'H'", "frame": 1 }, { "field": "DATA", "equals": "'i'", "frame": 2 } ],
+                "show": { "send": "text: Hi" }, "done": "Hi there!",
+                "hint": "Replace the Send box with: text: Hi" }
+    }
+  ]
+}

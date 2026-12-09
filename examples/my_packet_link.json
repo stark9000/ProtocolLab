@@ -1,0 +1,34 @@
+// Protocol Lab signature: c06c9ede3afc318db262e5dc73b87132
+// Example of designing your own protocol: a simple packet link on one wire.
+// Open it with "Open definition...". Try changing PAYLOAD values, or send a
+// wrong checksum on purpose with CHK=0x00 and watch the decoder catch it.
+{
+  "formatVersion": 1,
+  "name": "My packet link",
+  "description": "A made-up protocol: UART-style bits on one wire, but each frame is a whole packet: a sync byte 0xA5, a length byte, that many payload bytes, then a sum8 checksum over length and payload.",
+  "example": "LEN=3 PAYLOAD=0x10,0x20,0x30\nLEN=2 PAYLOAD=\"Hi\" CHK=0x00   # wrong checksum on purpose",
+  "roles": ["sender"],
+  "lines": [
+    { "name": "LINK", "drive": "pushpull", "idle": 1, "color": "#4DB6AC" }
+  ],
+  "timing": { "bitRate": 19200, "frameGap": 3 },
+  "encoding": { "type": "nrz" },
+  "frame": [
+    { "set": "LINK", "to": 0, "hold": 1, "label": "Start",
+      "caption": "Start bit: the line drops low to mark a new packet." },
+    { "field": "SYNC", "width": 8, "order": "lsb", "line": "LINK", "default": "0xA5",
+      "caption": "Sync byte 0xA5: its mixed 1s and 0s are easy to recognise." },
+    { "field": "LEN", "width": 8, "order": "lsb", "line": "LINK",
+      "caption": "Length: how many payload bytes follow." },
+    { "repeat": "payload", "countFrom": "LEN",
+      "steps": [
+        { "field": "PAYLOAD", "width": 8, "order": "lsb", "line": "LINK",
+          "caption": "One payload byte." }
+      ] },
+    { "field": "CHK", "width": 8, "order": "lsb", "line": "LINK",
+      "compute": "sum8", "over": ["LEN", "PAYLOAD"],
+      "caption": "Checksum: the sum of LEN and all payload bytes, keeping only the low 8 bits." },
+    { "set": "LINK", "to": 1, "hold": 1, "label": "Stop",
+      "caption": "Stop bit: the line returns high." }
+  ]
+}

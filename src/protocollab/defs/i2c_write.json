@@ -1,0 +1,54 @@
+// Protocol Lab signature: 2985fc55c0f950c2416e93adc2e16ce9
+// I2C master write: START, 7-bit address, R/W, ACK, data bytes with ACKs, STOP.
+{
+  "formatVersion": 1,
+  "name": "I2C write",
+  "description": "Two open-drain lines with pull-up resistors. Devices only ever pull a line low or let go of it, so the master and the slave can share SDA. Data may only change while SCL is low; a change of SDA while SCL is high is a START or STOP condition.",
+  "example": "ADDR=0x20 RW=0 DATA=0x55,0xAA   # write two bytes to a PCF8574 at 0x20\nADDR=0x27 ACK=1                 # nobody at 0x27: the line stays high, NACK",
+  "roles": ["master", "slave"],
+  "lines": [
+    { "name": "SCL", "drive": "opendrain", "idle": 1, "owner": "master", "color": "#E0E0E0" },
+    { "name": "SDA", "drive": "opendrain", "idle": 1, "owner": "master", "color": "#FFD54F" }
+  ],
+  "timing": { "bitRate": 100000, "frameGap": 2 },
+  "electrical": { "supply": 3.3, "pullup": 4700, "capacitance": 200, "vih": 0.7, "vil": 0.3 },
+  "encoding": { "type": "clocked", "clock": "SCL", "clockBy": "master",
+                "sampleEdge": "rising", "clockAfterBit": 0 },
+  "conditions": {
+    "START": {
+      "caption": "START: SDA falls while SCL is high. This is never allowed during data, so every device on the bus knows a transfer is beginning.",
+      "steps": [
+        { "set": "SDA", "to": 0, "hold": 0.5, "label": "SDA low" },
+        { "set": "SCL", "to": 0, "hold": 0.5, "label": "SCL low" }
+      ]
+    },
+    "STOP": {
+      "caption": "STOP: SDA rises while SCL is high. The bus is free again.",
+      "steps": [
+        { "set": "SDA", "to": 0, "hold": 0.5, "label": "SDA low" },
+        { "set": "SCL", "to": 1, "hold": 0.5, "label": "SCL high" },
+        { "set": "SDA", "to": 1, "hold": 0.5, "label": "SDA high" }
+      ]
+    }
+  },
+  "frame": [
+    { "cond": "START" },
+    { "field": "ADDR", "width": 7, "order": "msb", "line": "SDA", "by": "master",
+      "caption": "The 7-bit address of the slave, most significant bit first. Only the slave with this address will answer." },
+    { "field": "RW", "width": 1, "line": "SDA", "by": "master",
+      "meaning": { "0": "write", "1": "read" },
+      "caption": "Read/write bit: 0 means the master will write." },
+    { "field": "ACK", "width": 1, "line": "SDA", "by": "slave", "default": 0,
+      "meaning": { "0": "ACK", "1": "NACK" },
+      "caption": "The master lets go of SDA. If a slave recognised the address it pulls SDA low (ACK). If nobody does, the pull-up keeps it high (NACK)." },
+    { "repeat": "data", "count": "auto",
+      "steps": [
+        { "field": "DATA", "width": 8, "order": "msb", "line": "SDA", "by": "master",
+          "caption": "A data byte from the master, most significant bit first." },
+        { "field": "DACK", "width": 1, "line": "SDA", "by": "slave", "default": 0,
+          "meaning": { "0": "ACK", "1": "NACK" },
+          "caption": "The slave acknowledges the byte by pulling SDA low." }
+      ] },
+    { "cond": "STOP" }
+  ]
+}

@@ -1,0 +1,318 @@
+// Protocol Lab signature: eb27e16f2dee8874542573a251ca9b29
+// USB 1.1 full speed (12 Mbit/s): packets on the D+/D- pair, NRZI with bit stuffing.
+{
+  "formatVersion": 1,
+  "name": "USB full speed (packets)",
+  "description": "USB sends its bits on two wires, D+ and D-, that are always opposite (a differential pair), except at the end of a packet. Full speed runs at 12 Mbit/s; idle is the J state (D+ high). Bits are NRZI coded: a 0 changes the state, a 1 keeps it. After six 1s in a row the sender puts in an extra 0 (bit stuffing), so the line keeps changing and the receiver stays in step without a clock wire. Every packet starts with SYNC (KJKJKJKK, which is 00000001), then a PID that says what kind of packet it is, sent twice: as is, and inverted as a check. Tokens (SETUP, IN, OUT) carry a 7-bit address, a 4-bit endpoint and a CRC-5. Data packets (DATA0, DATA1) carry bytes and a CRC-16. Handshakes (ACK, NAK, STALL) are just the PID. A packet ends with EOP: both wires low for 2 bits (SE0), then J. Everything is sent least significant bit first. The example is the first thing a PC does with a new device: ask for its device descriptor.",
+  "example": "# host: SETUP to address 0, endpoint 0\nPID=SETUP ADDR=0 ENDP=0\n# host: DATA0 with the request GET_DESCRIPTOR (device, 64 bytes)\nPID=DATA0 DATA=0x80,0x06,0x00,0x01,0x00,0x00,0x40,0x00\n# device: got it\nFROM=device PID=ACK\n# host: IN, give me the answer\nPID=IN ADDR=0 ENDP=0\n# device: the first 8 bytes of its device descriptor\nFROM=device PID=DATA1 DATA=0x12,0x01,0x00,0x02,0x00,0x00,0x00,0x40\n# host: got it\nPID=ACK",
+  "roles": [
+    "host",
+    "device"
+  ],
+  "transmitters": [
+    "host",
+    "device"
+  ],
+  "lines": [
+    {
+      "name": "DP",
+      "drive": "pushpull",
+      "idle": 1,
+      "owner": "host",
+      "color": "#4FC3F7"
+    },
+    {
+      "name": "DM",
+      "drive": "pushpull",
+      "idle": 0,
+      "owner": "host",
+      "color": "#F06292"
+    }
+  ],
+  "timing": {
+    "bitRate": 12000000,
+    "frameGap": 8
+  },
+  "electrical": {
+    "supply": 3.3,
+    "capacitance": 50,
+    "driveOhms": 45
+  },
+  "encoding": {
+    "type": "nrzi",
+    "minus": "DM",
+    "stuffOnes": 6
+  },
+  "conditions": {
+    "EOP": {
+      "caption": "End of packet: D+ and D- both low for 2 bits (SE0, a state that never happens inside a packet), then back to J (idle).",
+      "steps": [
+        {
+          "set": "DP",
+          "to": 0,
+          "with": {
+            "DM": 0
+          },
+          "hold": 2,
+          "by": "host",
+          "label": "SE0"
+        },
+        {
+          "set": "DP",
+          "to": 1,
+          "with": {
+            "DM": 0
+          },
+          "hold": 1,
+          "by": "host",
+          "label": "J"
+        }
+      ]
+    }
+  },
+  "frame": [
+    {
+      "set": "DP",
+      "to": 0,
+      "with": {
+        "DM": 1
+      },
+      "hold": 1,
+      "by": "host",
+      "label": "SYNC",
+      "caption": "SYNC starts with a K (D+ low, D- high)."
+    },
+    {
+      "field": "SYNC",
+      "width": 7,
+      "order": "lsb",
+      "line": "DP",
+      "by": "host",
+      "default": "0x40",
+      "caption": "The rest of SYNC: 0000001, which NRZI turns into JKJKJKK. The receiver locks on to these edges."
+    },
+    {
+      "field": "PID",
+      "width": 4,
+      "order": "lsb",
+      "line": "DP",
+      "by": "host",
+      "meaning": {
+        "0x1": "OUT token",
+        "0x9": "IN token",
+        "0x5": "SOF (start of frame)",
+        "0xD": "SETUP token",
+        "0x3": "DATA0",
+        "0xB": "DATA1",
+        "0x2": "ACK",
+        "0xA": "NAK",
+        "0xE": "STALL",
+        "0x6": "NYET"
+      },
+      "caption": "Packet ID: what kind of packet this is."
+    },
+    {
+      "field": "PIDN",
+      "width": 4,
+      "order": "lsb",
+      "line": "DP",
+      "by": "host",
+      "compute": "invert",
+      "over": [
+        "PID"
+      ],
+      "caption": "The PID again with every bit flipped: a damaged PID is thrown away."
+    },
+    {
+      "switch": "PID",
+      "cases": {
+        "0x1": [
+          {
+            "field": "ADDR",
+            "width": 7,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "caption": "Device address (0 until the device has been given one)."
+          },
+          {
+            "field": "ENDP",
+            "width": 4,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "caption": "Endpoint: which buffer of the device."
+          },
+          {
+            "field": "CRC5",
+            "width": 5,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "compute": "crc5usb",
+            "over": [
+              "ADDR",
+              "ENDP"
+            ],
+            "caption": "CRC-5 over address and endpoint."
+          }
+        ],
+        "0x9": [
+          {
+            "field": "ADDR",
+            "width": 7,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "caption": "Device address."
+          },
+          {
+            "field": "ENDP",
+            "width": 4,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "caption": "Endpoint."
+          },
+          {
+            "field": "CRC5",
+            "width": 5,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "compute": "crc5usb",
+            "over": [
+              "ADDR",
+              "ENDP"
+            ],
+            "caption": "CRC-5 over address and endpoint."
+          }
+        ],
+        "0xD": [
+          {
+            "field": "ADDR",
+            "width": 7,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "caption": "Device address (0 for a new device)."
+          },
+          {
+            "field": "ENDP",
+            "width": 4,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "caption": "Endpoint 0: the control endpoint every device has."
+          },
+          {
+            "field": "CRC5",
+            "width": 5,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "compute": "crc5usb",
+            "over": [
+              "ADDR",
+              "ENDP"
+            ],
+            "caption": "CRC-5 over address and endpoint."
+          }
+        ],
+        "0x5": [
+          {
+            "field": "FRAMENO",
+            "width": 11,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "caption": "Frame number: the host sends a SOF every 1 ms."
+          },
+          {
+            "field": "CRC5",
+            "width": 5,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "compute": "crc5usb",
+            "over": [
+              "FRAMENO"
+            ],
+            "caption": "CRC-5 over the frame number."
+          }
+        ],
+        "0x3": [
+          {
+            "repeat": "data",
+            "count": "auto",
+            "until": [
+              "EOP"
+            ],
+            "tail": 16,
+            "countMax": 1023,
+            "steps": [
+              {
+                "field": "DATA",
+                "width": 8,
+                "order": "lsb",
+                "line": "DP",
+                "by": "host",
+                "caption": "A data byte."
+              }
+            ]
+          },
+          {
+            "field": "CRC16",
+            "width": 16,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "compute": "crc16usb",
+            "over": [
+              "DATA"
+            ],
+            "caption": "CRC-16 over the data bytes."
+          }
+        ],
+        "0xB": [
+          {
+            "repeat": "data",
+            "count": "auto",
+            "until": [
+              "EOP"
+            ],
+            "tail": 16,
+            "countMax": 1023,
+            "steps": [
+              {
+                "field": "DATA",
+                "width": 8,
+                "order": "lsb",
+                "line": "DP",
+                "by": "host",
+                "caption": "A data byte."
+              }
+            ]
+          },
+          {
+            "field": "CRC16",
+            "width": 16,
+            "order": "lsb",
+            "line": "DP",
+            "by": "host",
+            "compute": "crc16usb",
+            "over": [
+              "DATA"
+            ],
+            "caption": "CRC-16 over the data bytes."
+          }
+        ]
+      },
+      "else": []
+    },
+    {
+      "cond": "EOP"
+    }
+  ],
+  "rules": "usb"
+}

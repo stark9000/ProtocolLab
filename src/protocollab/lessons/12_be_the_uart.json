@@ -1,0 +1,58 @@
+// Lesson 12: hand-drive mode. The learner is the UART transmitter.
+{
+  "formatVersion": 1,
+  "id": "be-the-uart",
+  "title": "Be the UART",
+  "subtitle": "Hands on: drive the TX line yourself",
+  "xp": 160,
+  "badge": { "id": "human-uart", "name": "Human UART", "text": "Sent a byte over UART by flipping the line by hand." },
+  "steps": [
+    {
+      "title": "You are the transmitter",
+      "text": "So far the app made the waveforms. Now **you** do. The Send tab is in **Hand** mode: there is one switch for TX, and a **Next slot** button.\n\nOne slot is exactly **one bit time**. Set TX for this slot, press Next slot (or Space), and the decoder reads your wire live, like a real receiver would.",
+      "setup": { "protocol": "uart_8n1.json", "view": "hand", "hand": "", "clearFaults": true, "sampleRate": "off",
+                 "granularity": "bit", "show": { "voltages": false, "busShapes": true, "realEdges": false },
+                 "hideDecoded": false, "clearBreakpoints": true, "tab": "Send" },
+      "spotlight": "hand"
+    },
+    {
+      "title": "Send 0x55",
+      "text": "Send the byte **0x55** (binary 0101 0101):\n\n1. a **start bit**: TX = 0 for one slot\n2. the 8 data bits, **bit 0 first**: 1 0 1 0 1 0 1 0\n3. a **stop bit**: TX = 1\n\nMade a mistake? **Undo** takes back one slot, **Clear** starts again.",
+      "spotlight": "hand",
+      "task": { "type": "decoded", "checks": [ { "noErrors": true }, { "field": "DATA", "equals": "0x55" } ],
+                "show": { "hand": "TX=0 | TX=1 | TX=0 | TX=1 | TX=0 | TX=1 | TX=0 | TX=1 | TX=0 | TX=1 |" },
+                "done": "You are a UART!",
+                "explain": "That is all a UART does: hold the line low for one bit to say \"a byte is coming\", then send the bits, lowest first, then go back high.",
+                "hint": "Ten slots in all: 0 (start), then 1 0 1 0 1 0 1 0, then 1 (stop). Press Space after each one." }
+    },
+    {
+      "title": "Send a letter",
+      "text": "Now send the letter **K**. In ASCII that is **0x4B** = binary **0100 1011**.\n\nPress **Clear** first. Remember to send the bits **backwards**: bit 0 is the rightmost one. Tip: set the × box to 2 to hold a level for two slots at once.",
+      "spotlight": "hand",
+      "task": { "type": "decoded", "checks": [ { "noErrors": true }, { "field": "DATA", "equals": "0x4B" } ],
+                "show": { "hand": "TX=0 | TX=1 |2 TX=0 | TX=1 | TX=0 |2 TX=1 | TX=0 | TX=1 |" },
+                "done": "K for keen!",
+                "explain": "Read 0100 1011 from the right: 1, 1, 0, 1, 0, 0, 1, 0. That is the order the bits travel on the wire.",
+                "hint": "Start bit 0, then 1 1 0 1 0 0 1 0, then the stop bit 1." }
+    },
+    {
+      "title": "Break the rules",
+      "text": "What if the stop bit is missing? Send a byte, but leave TX at **0** where the stop bit should be.",
+      "spotlight": "hand",
+      "task": { "type": "decoded", "checks": [ { "anyError": true } ],
+                "show": { "hand": "TX=0 | TX=1 | TX=0 | TX=1 | TX=0 | TX=1 | TX=0 | TX=1 | TX=0 |2" },
+                "done": "Framing error!",
+                "explain": "The receiver checks the stop bit. If it reads a 0 there, the byte did not end where it should, so it reports a framing error. That is how it notices a wrong baud rate or a broken wire.",
+                "hint": "Clear, then send a start bit and eight data bits, and stay at 0 for the slot after them." }
+    },
+    {
+      "title": "Why the stop bit?",
+      "task": { "type": "quiz",
+                "question": "Why must every UART byte end with the line high (the stop bit)?",
+                "options": ["So the next start bit is a falling edge the receiver can see", "To make the byte one bit longer", "Because the parity bit needs it"],
+                "answer": 1,
+                "explain": "A start bit is found by its falling edge. The line has to be high first, or the receiver cannot tell where the next byte starts.",
+                "hint": "How does the receiver find the start of a byte?" }
+    }
+  ]
+}

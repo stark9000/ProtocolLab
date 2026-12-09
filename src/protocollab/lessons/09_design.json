@@ -1,0 +1,50 @@
+// Lesson 9: protocols are definition files you can write yourself.
+{
+  "formatVersion": 1,
+  "id": "design-your-own",
+  "title": "Design your own protocol",
+  "subtitle": "Every protocol here is just a .json file",
+  "xp": 150,
+  "badge": { "id": "protocol-designer", "name": "Protocol Designer", "text": "Explored a home-made protocol." },
+  "steps": [
+    {
+      "title": "No magic inside",
+      "text": "UART, SPI and I2C are not built into the app. Each one is a **definition file** describing the lines, the bit encoding and the frame, step by step.\n\nThis one is home-made: a sync byte, a length, that many payload bytes, and a checksum. Open the **Definition** tab to read it.",
+      "setup": { "protocol": "my_packet_link.json", "run": true, "granularity": "field", "step": "end",
+                 "show": { "voltages": true, "realEdges": true, "busShapes": false, "drivers": false },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true, "tab": "Definition" },
+      "spotlight": "tab:Definition"
+    },
+    {
+      "title": "Read the definition",
+      "text": "Find the step `\"repeat\": \"payload\"` in the file.",
+      "task": { "type": "quiz",
+                "question": "What decides how many PAYLOAD bytes follow?",
+                "options": ["The value of the LEN field (\"countFrom\": \"LEN\")", "A STOP condition", "It is always 3"],
+                "answer": 1,
+                "explain": "The repeat takes its count from LEN, so the decoder knows how many bytes to read.",
+                "hint": "Look inside the repeat step." }
+    },
+    {
+      "title": "Send a good packet",
+      "text": "Send a packet with exactly **4 payload bytes**. The checksum is worked out for you.",
+      "setup": { "tab": "Send" },
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "field": "LEN", "equals": "4" }, { "noErrors": true } ],
+                "show": { "send": "LEN=4 PAYLOAD=1,2,3,4" }, "done": "Packet delivered!",
+                "hint": "LEN=4 PAYLOAD=1,2,3,4" }
+    },
+    {
+      "title": "Send a bad one",
+      "text": "Now set the checksum by hand to something wrong, e.g. `CHK=0`, and see the receiver complain.",
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "anyError": true } ],
+                "show": { "send": "LEN=1 PAYLOAD=5 CHK=0" }, "done": "Checksum caught!",
+                "hint": "Add CHK=0 to a line." }
+    },
+    {
+      "title": "Make your own",
+      "text": "Copy `my_packet_link.json` from the examples folder, change it, and load it with **Open**. Every tool you used (stepping, captions, breakpoints, the electrical model) works on your protocol too.\n\nThat's every lesson. Go and build something!"
+    }
+  ]
+}

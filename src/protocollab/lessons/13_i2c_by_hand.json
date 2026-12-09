@@ -1,0 +1,47 @@
+// Lesson 13: hand-drive I2C: a START condition and an address, by hand.
+{
+  "formatVersion": 1,
+  "id": "i2c-by-hand",
+  "title": "I2C by hand",
+  "subtitle": "Hands on: make a START and call a chip",
+  "xp": 200,
+  "badge": { "id": "bit-banger", "name": "Bit Banger", "text": "Drove an I2C START and address by hand." },
+  "steps": [
+    {
+      "title": "Two wires, two switches",
+      "text": "Now you are an I2C master. You have **SCL** (the clock) and **SDA** (the data). Both are **open-drain**: you can only **pull a line low** or **let go**, and the pull-up resistor brings it back high.\n\nHere one slot is **half a bit**, so one clock pulse is two slots: SCL high, then SCL low.",
+      "setup": { "protocol": "i2c_write.json", "view": "hand", "hand": "", "clearFaults": true, "sampleRate": "off",
+                 "granularity": "field", "show": { "voltages": false, "busShapes": true, "realEdges": false, "drivers": false },
+                 "hideDecoded": false, "clearBreakpoints": true, "tab": "Send" },
+      "spotlight": "hand"
+    },
+    {
+      "title": "The golden rule",
+      "task": { "type": "quiz",
+                "question": "In I2C, when may SDA change during data?",
+                "options": ["Only while SCL is low", "Only while SCL is high", "At any time"],
+                "answer": 1,
+                "explain": "Data changes while SCL is low and is read while SCL is high. A change of SDA while SCL is high means something special: START (SDA falls) or STOP (SDA rises).",
+                "hint": "Think about what a START condition is." }
+    },
+    {
+      "title": "START, then call 0x20",
+      "text": "Call the chip at address **0x20** to write to it:\n\n1. **START**: pull SDA low (SCL still high), Next, then pull SCL low, Next.\n2. For each of the 8 bits of **0x40** (address 0x20 shifted left, plus R/W = 0): set SDA, Next, let SCL go high, Next, pull SCL low, Next.\n3. Let go of SDA for the ACK bit and give one more clock pulse.\n\nThe bits of 0x40 are **0 1 0 0 0 0 0 0**.",
+      "spotlight": "hand",
+      "task": { "type": "decoded", "checks": [ { "field": "ADDR", "equals": "0x20" } ],
+                "show": { "hand": "SDA=0 | SCL=0 | SDA=0 | SCL=1 | SCL=0 | SDA=1 | SCL=1 | SCL=0 | SDA=0 | SCL=1 | SCL=0 | SDA=0 | SCL=1 | SCL=0 | SDA=0 | SCL=1 | SCL=0 | SDA=0 | SCL=1 | SCL=0 | SDA=0 | SCL=1 | SCL=0 | SDA=0 | SCL=1 | SCL=0 | SDA=1 | SCL=1 | SCL=0 | SDA=0 | SCL=1 | SDA=1 |" },
+                "done": "Address sent!",
+                "explain": "The decoder found your START, read 7 address bits and the R/W bit, all on rising clock edges, exactly as a real chip would.",
+                "hint": "Three slots per bit: SDA, then SCL high, then SCL low. Use the script box: Show me fills it in so you can read it." }
+    },
+    {
+      "title": "Who answered?",
+      "task": { "type": "quiz",
+                "question": "Nobody pulled SDA low during the ACK clock pulse. What did the decoder report?",
+                "options": ["NACK: no chip answered", "ACK: the chip is there", "A START condition"],
+                "answer": 1,
+                "explain": "In hand mode there is no chip on the bus, so nobody pulls SDA low in the ACK slot. The pull-up keeps it high, which means NACK. With a real PCF8574 at 0x20, it would pull SDA low.",
+                "hint": "Look at the ACK field on the scope." }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+// Protocol Lab signature: a3b90b545d8fdbe54371aa04f70d08f3
+// Manchester code (IEEE 802.3): every bit has a transition in its middle. 1 = low to high, 0 = high to low.
+{
+  "formatVersion": 1,
+  "name": "Manchester",
+  "description": "Manchester code puts a transition in the middle of every bit: low to high is a 1, high to low is a 0 (IEEE 802.3; G.E. Thomas uses the opposite). Because there is an edge in every bit, the receiver can keep its clock in step with the sender, so there is no clock line and no need for an exact baud rate. The price: twice as many edges as NRZ for the same data. Used by 10 Mbit Ethernet, RFID tags, DALI lighting and many 433 MHz remote controls. This frame: a start bit, a preamble the receiver locks on to, a length byte, the data, and an XOR check byte.",
+  "example": "# two letters; the receiver locks on to the 0x55 preamble first\nLEN=2 DATA='H','i'",
+  "roles": ["sender"],
+  "lines": [
+    { "name": "LINE", "drive": "pushpull", "idle": 0, "owner": "sender", "color": "#F06292" }
+  ],
+  "timing": { "bitRate": 10000, "frameGap": 4 },
+  "electrical": { "supply": 3.3, "capacitance": 50 },
+  "encoding": { "type": "manchester", "convention": "ieee" },
+  "frame": [
+    { "set": "LINE", "to": 1, "hold": 1, "label": "Start",
+      "caption": "Start: the line goes high for one bit time, so the receiver sees that a frame begins." },
+    { "field": "PRE", "width": 8, "order": "msb", "line": "LINE", "default": "0x55",
+      "caption": "Preamble 0x55 = 0101 0101: an edge in the middle of every bit, so the receiver can lock its clock on to the sender before the data comes." },
+    { "field": "LEN", "width": 8, "order": "msb", "line": "LINE",
+      "caption": "How many data bytes follow (up to 16)." },
+    { "repeat": "data", "countFrom": "LEN", "countMax": 16,
+      "steps": [
+        { "field": "DATA", "width": 8, "order": "msb", "line": "LINE",
+          "caption": "A data byte, most significant bit first. Look at the middle of each bit: up = 1, down = 0." }
+      ] },
+    { "field": "CHK", "width": 8, "order": "msb", "line": "LINE", "compute": "xor8", "over": ["LEN", "DATA"],
+      "caption": "Check byte: LEN and all data bytes XORed together. The receiver works it out too." },
+    { "set": "LINE", "to": 0, "hold": 2, "label": "End",
+      "caption": "End: the line rests low." }
+  ]
+}

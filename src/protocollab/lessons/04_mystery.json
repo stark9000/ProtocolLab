@@ -1,0 +1,35 @@
+// Lesson 4: a timed challenge with a random byte.
+{
+  "formatVersion": 1,
+  "id": "mystery-byte",
+  "title": "Mystery byte",
+  "subtitle": "Challenge: decode a hidden letter, against the clock",
+  "xp": 150,
+  "timed": true,
+  "vars": { "secret": { "min": 65, "max": 90 } },
+  "badge": { "id": "code-breaker", "name": "Code Breaker", "text": "Decoded a byte by hand from the waveform." },
+  "steps": [
+    {
+      "title": "Challenge!",
+      "text": "A capital letter has been sent over UART, but the decoder has been **switched off**. The clock is running.\n\nStep through the bits, write them down, and work out the letter. Remember: **start bit first, then bit 0 (LSB) to bit 7**.",
+      "setup": { "protocol": "uart_8n1.json", "send": "DATA=${secret}", "run": true, "granularity": "bit", "step": "start",
+                 "show": { "voltages": false, "busShapes": true, "drivers": false }, "electrical": { "reset": true },
+                 "hideDecoded": true, "clearBreakpoints": true },
+      "spotlight": "scope"
+    },
+    {
+      "title": "Your answer",
+      "text": "Type the letter, or its value in decimal or hex.",
+      "task": { "type": "answer",
+                "question": "Which letter is on the wire?",
+                "expect": "${secret}",
+                "explain": "It was ${secret:char} = ${secret:hex}.",
+                "done": "Cracked it!",
+                "hint": "Write the 8 data bits in the order they arrive, then reverse them: the last one you read is bit 7." }
+    },
+    {
+      "title": "Well done",
+      "text": "Want a better time? **Replay** gives you a new mystery letter every time."
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+// Protocol Lab signature: 8a51f2621225d4e4a5e5f3237b90144f
+// Philips RC-5 infrared remote control: Manchester (bi-phase) code on a 36 kHz carrier.
+{
+  "formatVersion": 1,
+  "name": "RC-5 infrared (Philips)",
+  "description": "RC-5 is the remote control code of Philips and many European TVs. Every bit lasts 1.778 ms and is split in two halves: a burst in the second half is a 1, a burst in the first half is a 0. That is Manchester (bi-phase) coding, so every bit has a change in its middle and the receiver keeps in step by itself. The LED flashes at 36 kHz during a burst; the receiver module's output OUT is low during a burst. A message has 14 bits, most significant first: two start bits (both 1), a toggle bit that flips every time a button is pressed again (so holding a button can be told from pressing it twice), 5 address bits (0 = TV, 5 = VCR...) and 6 command bits. While a button is held the same message is repeated every 114 ms with the same toggle bit.",
+  "example": "# TV (address 0), volume up (command 16); button held: the same message, same toggle\nADDR=0 CMD=16 T=0\nADDR=0 CMD=16 T=0\n# pressed again: the toggle bit flips\nADDR=0 CMD=16 T=1",
+  "roles": ["remote"],
+  "lines": [
+    { "name": "LED", "drive": "pushpull", "idle": 0, "owner": "remote", "color": "#E57373",
+      "carrier": { "of": "OUT", "hz": 36000, "when": 0 } },
+    { "name": "OUT", "drive": "pushpull", "idle": 1, "owner": "remote", "color": "#4DB6AC" }
+  ],
+  "timing": { "bitRate": 562.43, "frameGap": 50 },
+  "electrical": { "supply": 5.0, "capacitance": 20 },
+  "encoding": { "type": "manchester", "convention": "thomas" },
+  "frame": [
+    { "set": "OUT", "to": 0, "hold": 0.5, "label": "S1",
+      "caption": "First start bit, always 1: nothing in its first half, a burst (OUT low) in its second half." },
+    { "field": "S2", "width": 1, "line": "OUT", "default": 1,
+      "caption": "Second start bit, always 1 in RC-5 (RC-5X uses it as a 7th command bit, inverted)." },
+    { "field": "T", "width": 1, "line": "OUT", "default": 0,
+      "caption": "Toggle bit: flips each time a button is pressed again, stays the same while it is held." },
+    { "field": "ADDR", "width": 5, "order": "msb", "line": "OUT",
+      "meaning": { "0": "TV", "5": "VCR", "17": "tuner", "20": "CD player" },
+      "caption": "Address: which kind of device the remote talks to." },
+    { "field": "CMD", "width": 6, "order": "msb", "line": "OUT",
+      "meaning": { "12": "standby", "16": "volume up", "17": "volume down", "13": "mute", "32": "channel up", "33": "channel down" },
+      "caption": "Command: the button. Bursts in the second half of a bit are 1s." },
+    { "set": "OUT", "to": 1, "hold": 2, "label": "idle", "caption": "The line rests high: no burst." }
+  ]
+}

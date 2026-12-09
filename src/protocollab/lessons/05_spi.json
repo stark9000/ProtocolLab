@@ -1,0 +1,54 @@
+// Lesson 5: SPI full duplex.
+{
+  "formatVersion": 1,
+  "id": "spi-duplex",
+  "title": "SPI: two ways at once",
+  "subtitle": "Clock, chip select, MOSI and MISO",
+  "xp": 100,
+  "badge": { "id": "full-duplex", "name": "Full Duplex", "text": "Talked and listened at the same time over SPI." },
+  "steps": [
+    {
+      "title": "A bus with a clock",
+      "text": "SPI has a **clock** (SCK) driven by the master, so no one has to agree on a speed in advance.\n\n**CS** low selects the slave. Then on every clock pulse one bit goes **master to slave on MOSI** and one bit goes **slave to master on MISO**, at the same time.",
+      "setup": { "protocol": "spi_mode0.json", "send": "MOSI=0x9F,0x00 MISO=0xFF,0xEF", "run": true, "granularity": "bit", "step": "start",
+                 "show": { "voltages": false, "busShapes": true, "drivers": false, "clockNumbers": true },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true },
+      "spotlight": "scope"
+    },
+    {
+      "title": "First clock",
+      "text": "Step past CS going low, to the first bit of the first byte.",
+      "spotlight": "step",
+      "task": { "type": "reach", "field": "BYTE", "done": "Clock 1!",
+                "explain": "Both MOSI and MISO carry a bit, sampled on the same rising edge of SCK.",
+                "hint": "CS low is the first step; the bits start right after it." }
+    },
+    {
+      "title": "Quick check",
+      "task": { "type": "quiz",
+                "question": "On every rising edge of SCK...",
+                "options": ["one bit moves each way, on MOSI and on MISO", "only the master sends", "the slave sends a whole byte"],
+                "answer": 1,
+                "explain": "SPI is full duplex: the master and slave shift registers swap one bit per clock. After 8 clocks they have swapped a whole byte.",
+                "hint": "Look at the two bit shapes under each clock number." }
+    },
+    {
+      "title": "Make the slave answer 0x42",
+      "text": "Send **two** bytes, and make the slave answer **0x42** in the second one.\n\nUse a list for each line, e.g. `MOSI=0x01,0x02`.",
+      "setup": { "tab": "Send" },
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "field": "MISO", "equals": "0x42" }, { "noErrors": true } ],
+                "show": { "send": "MOSI=0x01,0x02 MISO=0xFF,0x42" }, "done": "The answer is 0x42!",
+                "hint": "Try: MOSI=0x01,0x02 MISO=0xFF,0x42" }
+    },
+    {
+      "title": "Chip select",
+      "task": { "type": "quiz",
+                "question": "What does CS low mean?",
+                "options": ["This slave is selected and should listen", "The clock has stopped", "The data is invalid"],
+                "answer": 1,
+                "explain": "Each slave has its own CS line, so many chips can share SCK, MOSI and MISO. Only the selected one answers.",
+                "hint": "Why would a bus with many chips need it?" }
+    }
+  ]
+}

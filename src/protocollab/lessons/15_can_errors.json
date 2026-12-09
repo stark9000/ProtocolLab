@@ -1,0 +1,58 @@
+// Lesson 15: CAN error frames, error counters, error passive and bus off.
+{
+  "formatVersion": 1,
+  "id": "can-errors",
+  "title": "Kill a node",
+  "subtitle": "CAN error frames, error counters and bus off",
+  "xp": 240,
+  "badge": { "id": "node-slayer", "name": "Node Slayer", "text": "Drove a CAN node from error active to bus off." },
+  "steps": [
+    {
+      "title": "A glitch on the bus",
+      "text": "A spike hit the CAN bus in the middle of the first frame (red mark). Look at what follows it: a red **ERROR FLAG**, a delimiter, and then the **same frame again**.\n\nEvery CAN node checks every bit. The first one to see something wrong sends **6 dominant bits** on purpose. That breaks the stuffing rule, so every other node notices too, and the frame is thrown away by all of them.",
+      "setup": { "protocol": "can.json", "view": "text", "send": "ID=0x123 DLC=2 DATA=0x11,0x22\nID=0x124 DLC=1 DATA=0x33", "run": true,
+                 "clearFaults": true, "sampleRate": "off", "faults": [ { "kind": "glitch", "line": "CAN", "atBit": 30.25, "widthBit": 0.5 } ],
+                 "granularity": "field", "step": "end", "show": { "voltages": false, "busShapes": true, "realEdges": false, "drivers": true },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true, "tab": "Scope" },
+      "spotlight": "scope"
+    },
+    {
+      "title": "What happened?",
+      "task": { "type": "quiz",
+                "question": "After the error flag, what did nodeA do with the destroyed frame?",
+                "options": ["Sent it again by itself", "Nothing: the frame is lost", "The receivers asked for it with a remote frame"],
+                "answer": 1,
+                "explain": "CAN controllers retransmit automatically. The receivers never take a broken frame, and the sender tries again as soon as the bus is free. The About tab lists every error and the counters.",
+                "hint": "Count the frames with ID 0x123 in the table." }
+    },
+    {
+      "title": "Counting errors",
+      "text": "Each node keeps two counters: **TEC** (transmit errors) and **REC** (receive errors). A sender error costs **+8**, a good frame gives **-1** back. You can see them in the status bar and the About tab.\n\nNow unplug every receiver: add **ACK=1** to the first frame, so nobody pulls the ACK slot dominant, and run.",
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "node": "nodeA", "state": "passive" } ],
+                "show": { "send": "ID=0x123 DLC=2 DATA=0x11,0x22 ACK=1\nID=0x124 DLC=1 DATA=0x33" },
+                "done": "Error passive!",
+                "explain": "Every try ends in an ACK error: TEC +8. After 16 tries TEC reaches 128 and nodeA becomes error passive: its error flags are now recessive, so it can no longer destroy other nodes' frames.",
+                "hint": "Go to the Send tab and write ACK=1 at the end of the first line, then Run." }
+    },
+    {
+      "title": "Why does it stop at 128?",
+      "task": { "type": "quiz",
+                "question": "Once nodeA is error passive, its TEC stops rising even though every try still fails. Why?",
+                "options": ["An ACK error while error passive does not count, because the node may simply be alone on the bus", "The counter cannot go higher than 128", "The receivers send their ACK at last"],
+                "answer": 1,
+                "explain": "A lone node with nobody to acknowledge would otherwise go bus off just for being alone, for example while the rest of a car is still starting up. So the standard makes an exception for exactly this case.",
+                "hint": "Read the last error frames in the About tab." }
+    },
+    {
+      "title": "Kill the node",
+      "text": "Now short the bus: in the **Scope** tab, add a **Stuck line** fault on CAN at level **0** for about **5000 µs**, starting at **100 µs**.\n\nA bus held dominant after an error flag costs every node **8 more for every 8 dominant bits**. Watch nodeA's TEC climb past 255.",
+      "spotlight": "faults",
+      "task": { "type": "decoded", "checks": [ { "node": "nodeA", "state": "busOff" } ],
+                "show": { "faults": [ { "kind": "stuck", "line": "CAN", "level": 0, "at": 100, "width": 5000 } ] },
+                "done": "Bus off!",
+                "explain": "Above TEC 255 a node goes bus off: it disconnects itself and sends nothing more. That is CAN protecting the rest of the network from one broken node. To come back it must see 128 times 11 recessive bits.",
+                "hint": "Faults: + button, Fault = Stuck line, Stuck at = 0, Starts at 100, Lasts 5000." }
+    }
+  ]
+}

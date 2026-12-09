@@ -1,0 +1,48 @@
+// Lesson 1: how to read the scope.
+{
+  "formatVersion": 1,
+  "id": "scope-basics",
+  "title": "Reading the scope",
+  "subtitle": "Wires, levels, time and sample points",
+  "xp": 60,
+  "badge": { "id": "scope-reader", "name": "Scope Reader", "text": "You can read a waveform." },
+  "steps": [
+    {
+      "title": "Welcome to Protocol Lab!",
+      "text": "This is the **scope**. Time runs from left to right, and each trace is one wire.\n\nHigh means 1, low means 0. Every protocol (UART, SPI, I2C...) is just an agreement about when those highs and lows happen.",
+      "setup": { "protocol": "uart_8n1.json", "send": "DATA=0x41", "run": true, "granularity": "bit", "step": "end",
+                 "show": { "voltages": true, "realEdges": true, "busShapes": false, "drivers": false, "markers": true },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true },
+      "spotlight": "scope"
+    },
+    {
+      "title": "Send something",
+      "text": "The Send box says `DATA=0x41`: that is the letter **A**.\n\nPress **Run** to put it on the wire.",
+      "spotlight": "run",
+      "task": { "type": "press", "button": "run", "done": "Sent!", "hint": "Run is the yellow button at the top." }
+    },
+    {
+      "title": "Walk through it",
+      "text": "Now go through the waveform one bit at a time. Press **Step** and watch the yellow cursor move.",
+      "setup": { "step": "start" },
+      "spotlight": "step",
+      "task": { "type": "press", "button": "step", "done": "One step!", "hint": "Step is the > arrow next to the back arrow." }
+    },
+    {
+      "title": "The caption explains every step",
+      "text": "Under the scope, the caption tells you exactly what is happening: which bit, its value and who sent it.\n\nThe table below lists every part that was decoded. Click a row to jump to it.",
+      "spotlight": "caption"
+    },
+    {
+      "title": "Quick check",
+      "text": "Look at the trace: there are small white dots on it.",
+      "spotlight": "scope",
+      "task": { "type": "quiz",
+                "question": "What do the white dots show?",
+                "options": ["Where the receiver reads (samples) each bit", "Errors on the wire", "Every place where the line changes"],
+                "answer": 1,
+                "explain": "The receiver looks at the line once per bit, at the dot. What the line shows at that moment is the bit.",
+                "hint": "They sit in the middle of each bit, not on the edges." }
+    }
+  ]
+}

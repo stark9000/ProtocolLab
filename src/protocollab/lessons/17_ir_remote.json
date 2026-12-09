@@ -1,0 +1,59 @@
+// Lesson 17: the NEC infrared remote control code.
+{
+  "formatVersion": 1,
+  "id": "ir-remote",
+  "title": "Remote control",
+  "subtitle": "NEC infrared: bursts, spaces and a 38 kHz carrier",
+  "xp": 180,
+  "badge": { "id": "couch-hacker", "name": "Couch Hacker", "text": "Sent an NEC infrared command." },
+  "steps": [
+    {
+      "title": "Light that flashes",
+      "text": "This is what a TV remote sends when you press a button. The top line is the **IR LED**: it does not just switch on, it flashes **38,000 times a second** in bursts. The receiver module turns every burst into a **LOW** on its output (**OUT**) and every gap into a HIGH. Zoom into a burst on the LED line (mouse wheel) to see the flashes.\n\nWhy flash at all? Sunlight and lamps make infrared light too, but they do not flash at 38 kHz, so the receiver can ignore them.",
+      "setup": { "protocol": "nec_ir.json", "view": "text", "send": "ADDR=0x00 CMD=0x45", "run": true, "clearFaults": true, "sampleRate": "off",
+                 "granularity": "field", "step": "end", "show": { "voltages": false, "busShapes": true, "realEdges": false, "drivers": false },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true, "tab": "Scope" },
+      "spotlight": "scope"
+    },
+    {
+      "title": "Where is the bit?",
+      "task": { "type": "quiz",
+                "question": "Every NEC bit starts with the same short burst. What tells a 1 from a 0?",
+                "options": ["The length of the space after the burst", "The length of the burst", "The 38 kHz carrier frequency"],
+                "answer": 1,
+                "explain": "A short space (562.5 µs) is a 0, a long one (1687.5 µs, three times as long) is a 1. That is pulse distance coding. A 1 therefore takes twice as long to send as a 0.",
+                "hint": "Compare the bits of the command 0x45 = 0100 0101: they are sent with bit 0 first." }
+    },
+    {
+      "title": "Press a button",
+      "text": "Your turn: send command **0x18** to address **0x00** (on many small remotes that is the up arrow).",
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "noErrors": true }, { "field": "ADDR", "equals": "0x00" }, { "field": "CMD", "equals": "0x18" } ],
+                "show": { "send": "ADDR=0x00 CMD=0x18" }, "done": "Click!",
+                "explain": "The receiver checks that CMD_INV really is CMD with every bit flipped (0x18 and 0xE7). The app worked out those inverted copies for you, exactly as a remote does.",
+                "hint": "Send tab: ADDR=0x00 CMD=0x18, then Run." }
+    },
+    {
+      "title": "Why send it twice?",
+      "task": { "type": "quiz",
+                "question": "NEC sends the address and the command a second time with all bits flipped. What is that good for?",
+                "options": ["A bit damaged by stray light makes the two copies disagree, so the message is thrown away", "It doubles the range", "It tells the receiver which remote it is"],
+                "answer": 1,
+                "explain": "Every bit and its flipped copy must be opposite. A disturbed bit breaks that rule, and the receiver ignores the message instead of doing the wrong thing. It also keeps every message the same length: 32 bits with exactly sixteen 1s.",
+                "hint": "Think of a bit that went wrong on its way through the room." }
+    },
+    {
+      "title": "Other remotes, other codes",
+      "text": "Not every remote speaks NEC. This is **Sony SIRC**: after a 2.4 ms start burst, every bit is a 600 \u00B5s gap and then a burst. Compare the bursts of the command bits.\n\n(The protocol list also has **Philips RC-5**, which uses Manchester coding: the bit is in which half of its time the burst comes.)",
+      "setup": { "protocol": "sirc_ir.json", "send": "CMD=18 ADDR=1", "run": true, "granularity": "field", "step": "end",
+                 "show": { "busShapes": true }, "tab": "Scope" },
+      "spotlight": "scope",
+      "task": { "type": "quiz",
+                "question": "In Sony SIRC, what tells a 1 from a 0?",
+                "options": ["The length of the burst: 1.2 ms is a 1, 600 \u00B5s a 0", "The length of the gap before the burst", "Which half of the bit the burst is in"],
+                "answer": 1,
+                "explain": "SIRC is pulse width coding: the gaps are all the same and the burst length is the bit. NEC does it the other way round (pulse distance), and RC-5 puts the burst in the first or second half (Manchester). A universal remote has to know all of these.",
+                "hint": "Look at the burst lengths of CMD = 18 = 0010010, sent with bit 0 first." }
+    }
+  ]
+}

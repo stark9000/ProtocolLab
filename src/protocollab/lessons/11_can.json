@@ -1,0 +1,70 @@
+// Lesson 11: CAN - dominant bits, stuff bits, CRC and arbitration.
+{
+  "formatVersion": 1,
+  "id": "can-bus",
+  "title": "CAN: the bus that never collides",
+  "subtitle": "Dominant bits, stuff bits and arbitration",
+  "xp": 180,
+  "badge": { "id": "bus-arbiter", "name": "Bus Arbiter", "text": "Won a CAN arbitration on purpose." },
+  "steps": [
+    {
+      "title": "One wire pair, many nodes",
+      "text": "CAN connects many nodes (engine, brakes, dashboard...) to one bus. A **dominant** bit (0) always wins over a **recessive** bit (1), just like an open-drain line.\n\nA frame starts with SOF, then the **ID**, which says *what* the message is. A CRC protects it, and every receiver pulls the **ACK** slot dominant to say \"got it\".",
+      "setup": { "protocol": "can.json", "send": "ID=0x123 DLC=2 DATA=0x11,0x22", "run": true, "granularity": "field", "step": "start",
+                 "show": { "voltages": true, "realEdges": true, "busShapes": false, "drivers": false, "markers": true },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true },
+      "spotlight": "scope"
+    },
+    {
+      "title": "Find the CRC",
+      "text": "Step (by field) to the **CRC**. Every receiver computes the same CRC-15 over the frame and compares.",
+      "spotlight": "step",
+      "task": { "type": "reach", "field": "CRC", "done": "CRC found!",
+                "explain": "If even one bit was flipped on the way, the receiver's CRC would not match and it would reject the frame." }
+    },
+    {
+      "title": "Stuff bits",
+      "text": "Send a frame full of zeros: `ID=0 DLC=1 DATA=0`. Then look at the **bits** row: purple **S** bits appear.",
+      "setup": { "tab": "Send" },
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "field": "ID", "equals": "0" }, { "noErrors": true } ],
+                "show": { "send": "ID=0 DLC=1 DATA=0" }, "done": "Stuffed!",
+                "hint": "Replace the Send box with: ID=0 DLC=1 DATA=0" }
+    },
+    {
+      "title": "Why stuff?",
+      "task": { "type": "quiz",
+                "question": "After five equal bits, the sender adds one opposite bit. Why?",
+                "options": ["So receivers always see edges and keep their timing in step", "To make the frame longer", "To mark the end of a byte"],
+                "answer": 1,
+                "explain": "CAN has no clock line. Each receiver re-times itself on edges; a long run of equal bits would give it nothing to sync to. The receiver removes the stuff bits again.",
+                "hint": "What does a receiver need when there is no clock wire?" }
+    },
+    {
+      "title": "Two nodes at once",
+      "text": "Now nodeA (ID 0x100) and nodeB (ID 0x200) start at the same moment (`WITH=PREV`). Both send their IDs bit by bit, and both listen.\n\nA node that sends a recessive 1 but sees a dominant 0 knows it lost: it stops at once and tries again later. Nothing is destroyed. Run it and look for the orange marker.",
+      "setup": { "send": "ID=0x100 DLC=1 DATA=1\nID=0x200 DLC=1 DATA=2 FROM=nodeB WITH=PREV", "run": true,
+                 "granularity": "field", "step": "end", "show": { "drivers": true } },
+      "spotlight": "scope"
+    },
+    {
+      "title": "Make nodeB win",
+      "text": "Change **nodeB's** ID so that nodeB wins arbitration and its frame (DATA=2) goes first.",
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "frames": 2 }, { "field": "DATA", "equals": "2", "frame": 1 }, { "noErrors": true } ],
+                "show": { "send": "ID=0x100 DLC=1 DATA=1\nID=0x080 DLC=1 DATA=2 FROM=nodeB WITH=PREV" },
+                "done": "nodeB wins!",
+                "explain": "The lower ID has a 0 where the other has a 1, so it wins. That is why lower IDs mean higher priority.",
+                "hint": "Give nodeB an ID lower than 0x100, e.g. ID=0x080." }
+    },
+    {
+      "title": "Nothing lost",
+      "task": { "type": "quiz",
+                "question": "What happens to the frame of the node that lost?",
+                "options": ["It is sent again as soon as the bus is free", "It is lost", "Both frames get mixed up"],
+                "answer": 1,
+                "explain": "The loser stopped before anything got corrupted, so the winner's frame arrives intact and the loser just tries again. That is non-destructive arbitration.",
+                "hint": "Count the frames in the table." }
+    }
+  ]
+}

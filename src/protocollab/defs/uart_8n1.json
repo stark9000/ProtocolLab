@@ -1,0 +1,23 @@
+// Protocol Lab signature: 65e25ec0bb8d4dd2da4557c5ad90c2f7
+// UART, 8 data bits, no parity, 1 stop bit (the Arduino Serial default).
+{
+  "formatVersion": 1,
+  "name": "UART 8N1",
+  "description": "Asynchronous serial: no clock line. Both sides agree on the bit rate in advance. The line idles high; a low start bit marks the beginning of each byte, data goes out least significant bit first, and a high stop bit ends it.",
+  "example": "DATA=0x41   # the letter A, as in the worked example\ntext: Hi!",
+  "roles": ["tx"],
+  "lines": [
+    { "name": "TX", "drive": "pushpull", "idle": 1, "color": "#4FC3F7" }
+  ],
+  "timing": { "bitRate": 9600, "frameGap": 1 },
+  "electrical": { "supply": 5.0, "capacitance": 50 },
+  "encoding": { "type": "nrz" },
+  "frame": [
+    { "set": "TX", "to": 0, "hold": 1, "label": "Start",
+      "caption": "Start bit: the transmitter pulls the line low for one bit time. The falling edge tells the receiver a byte is coming, and it times every following bit from this edge." },
+    { "field": "DATA", "width": 8, "order": "lsb", "line": "TX",
+      "caption": "Data bits go out least significant bit first. The receiver samples each bit in the middle of its bit time." },
+    { "set": "TX", "to": 1, "hold": 1, "label": "Stop",
+      "caption": "Stop bit: the line returns high, so the next start bit can be seen as a falling edge again." }
+  ]
+}

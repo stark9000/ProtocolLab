@@ -1,0 +1,68 @@
+// Lesson 18: USB full speed packets.
+{
+  "formatVersion": 1,
+  "id": "usb-packets",
+  "title": "USB packets",
+  "subtitle": "D+ and D-, NRZI, bit stuffing and a real enumeration",
+  "xp": 240,
+  "badge": { "id": "usb-sniffer", "name": "USB Sniffer", "text": "Read the first packets a PC sends to a new USB device." },
+  "steps": [
+    {
+      "title": "Two wires, always opposite",
+      "text": "This is the very first conversation when you plug in a USB device: the PC asks for its **device descriptor**. Six packets: SETUP, DATA0, ACK, IN, DATA1, ACK.\n\nUSB sends every bit on **two wires** at once: **D+** and **D-** are always opposite (a differential pair), which cancels out noise picked up on the cable. Only at the **end of a packet** are both low for 2 bits (**SE0**). Zoom into a packet with the mouse wheel.",
+      "setup": { "protocol": "usb_fs.json", "view": "text", "run": true, "clearFaults": true, "sampleRate": "off",
+                 "granularity": "field", "step": "end", "show": { "voltages": false, "busShapes": true, "realEdges": false, "drivers": false },
+                 "electrical": { "reset": true }, "hideDecoded": false, "clearBreakpoints": true, "tab": "Scope" },
+      "spotlight": "scope"
+    },
+    {
+      "title": "NRZI",
+      "task": { "type": "quiz",
+                "question": "USB uses NRZI coding. Every packet starts with SYNC = 00000001, which looks like K J K J K J K K on the wire. So in NRZI, what is a 0?",
+                "options": ["A change of the line (J to K or K to J)", "The line low", "No change of the line"],
+                "answer": 1,
+                "explain": "NRZI: a 0 changes the state, a 1 keeps it. Seven 0s give seven changes (KJKJKJK), and the last 1 keeps the K. Lots of changes at the start let the receiver lock its clock on to the sender.",
+                "hint": "Count the changes in KJKJKJKK." }
+    },
+    {
+      "title": "Too many 1s",
+      "text": "Send a data packet full of 1s. A data packet always belongs to a token, so send three packets:\n\nPID=OUT ADDR=1 ENDP=1\nPID=DATA0 DATA=0xFF,0xFF,0xFF\nFROM=device PID=ACK\n\nThen look at the frame table: some bits are marked **[stuff]**.",
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "noErrors": true }, { "field": "PID", "equals": "0x3" }, { "field": "DATA", "equals": "0xFF" } ],
+                "show": { "send": "PID=OUT ADDR=1 ENDP=1\nPID=DATA0 DATA=0xFF,0xFF,0xFF\nFROM=device PID=ACK" }, "done": "Stuffed!",
+                "explain": "1s in NRZI mean no change. After six of them the line would have been still for too long, and the receiver could slip out of step. So the sender puts in a 0 (a change), and the receiver takes it out again. The status bar counts the stuff bits.",
+                "hint": "Send tab: the three lines above, then Run." }
+    },
+    {
+      "title": "The device says no",
+      "text": "A device that is busy answers **NAK**: try again later. Send a NAK **from the device**: write FROM=device in front.",
+      "spotlight": "send",
+      "task": { "type": "decoded", "checks": [ { "noErrors": true }, { "field": "PID", "equals": "0xA" } ],
+                "show": { "send": "PID=IN ADDR=1 ENDP=1\nFROM=device PID=NAK" }, "done": "NAK!",
+                "explain": "A handshake is the shortest packet there is: SYNC, the PID and its inverted copy, and EOP. A mouse answers NAK to most of the host's IN tokens: it only says ACK with data when it has moved.",
+                "hint": "FROM=device PID=NAK" }
+    },
+    {
+      "title": "Checks everywhere",
+      "task": { "type": "quiz",
+                "question": "How does a USB receiver notice a damaged packet?",
+                "options": ["The PID has an inverted copy, tokens have a CRC-5 and data has a CRC-16", "It counts the bytes", "The device sends the packet twice"],
+                "answer": 1,
+                "explain": "Every part is protected: the PID by its inverted copy, address and endpoint by CRC-5, data by CRC-16. A damaged packet is simply ignored; the sender gets no ACK and sends it again. On top of that the app checks the order of the packets (the About tab lists each transaction), as a USB protocol analyzer does.",
+                "hint": "Look at PIDN, CRC5 and CRC16 in the table." }
+    },
+    {
+      "title": "Three speeds",
+      "text": "This is a **low speed** mouse (1.5 Mbit/s): the host keeps asking with IN, the mouse says NAK until it has moved, then sends a 4-byte report. Look at the idle wires: at low speed **D- is high** when nothing happens, at full speed D+ is.",
+      "setup": { "protocol": "usb_ls.json", "run": true, "granularity": "field", "step": "end",
+                 "show": { "busShapes": true, "realEdges": false }, "tab": "Scope" },
+      "spotlight": "scope",
+      "task": { "type": "quiz",
+                "question": "How does the host know whether a new device is low speed or full speed?",
+                "options": ["Low speed devices put their 1.5 k pull-up on D-, full speed ones on D+", "It asks in a SETUP packet", "Low speed devices use thinner cables"],
+                "answer": 1,
+                "explain": "Before any packet is sent, the host just looks which wire is pulled up. High speed devices start as full speed (pull-up on D+) and then say so with the chirp handshake: see \"USB high speed handshake (chirp)\" in the protocol list.",
+                "hint": "Which wire is high in the idle state?" }
+    }
+  ]
+}

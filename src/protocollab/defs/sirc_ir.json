@@ -1,0 +1,28 @@
+// Protocol Lab signature: 0cc248ed4c59d9b0e8231b4a75288495
+// Sony SIRC infrared remote control (12-bit): pulse width code on a 40 kHz carrier.
+{
+  "formatVersion": 1,
+  "name": "Sony SIRC infrared",
+  "description": "SIRC is Sony's remote control code. Time is counted in units of 600 us. A message starts with a 2.4 ms burst. Then every bit is a 600 us gap followed by a burst: a 1.2 ms burst is a 1, a 600 us burst is a 0. That is pulse width coding: the length of the burst is the bit (NEC uses the length of the gap instead). The 12-bit version sends a 7-bit command and then a 5-bit address, least significant bit first. Sony remotes send every message at least three times, every 45 ms. The LED flashes at 40 kHz during a burst; the receiver module's output OUT is low during a burst. (In the definition the fixed 600 us gap is the 'mark' and the burst is the 'space' whose length is the bit.)",
+  "example": "# TV (address 1), volume up (command 18), sent three times like a real remote\nCMD=18 ADDR=1\nCMD=18 ADDR=1\nCMD=18 ADDR=1",
+  "roles": ["remote"],
+  "lines": [
+    { "name": "LED", "drive": "pushpull", "idle": 0, "owner": "remote", "color": "#E57373",
+      "carrier": { "of": "OUT", "hz": 40000, "when": 0 } },
+    { "name": "OUT", "drive": "pushpull", "idle": 1, "owner": "remote", "color": "#FFB74D" }
+  ],
+  "timing": { "bitRate": 1666.667, "frameGap": 43 },
+  "electrical": { "supply": 5.0, "capacitance": 20 },
+  "encoding": { "type": "pulseDistance", "active": 1, "mark": 1, "zero": 1, "one": 2 },
+  "frame": [
+    { "set": "OUT", "to": 0, "hold": 4, "label": "2.4 ms start",
+      "caption": "Start: a 2.4 ms burst." },
+    { "field": "CMD", "width": 7, "order": "lsb", "line": "OUT",
+      "meaning": { "18": "volume up", "19": "volume down", "20": "mute", "21": "power", "16": "channel up", "17": "channel down" },
+      "caption": "Command, least significant bit first. After each 600 us gap, a long burst (1.2 ms) is a 1 and a short one (600 us) a 0." },
+    { "field": "ADDR", "width": 5, "order": "lsb", "line": "OUT",
+      "meaning": { "1": "TV", "2": "VCR", "17": "CD player" },
+      "caption": "Address: which kind of device. 1 = TV." },
+    { "set": "OUT", "to": 1, "hold": 1, "label": "idle", "caption": "The line rests high." }
+  ]
+}

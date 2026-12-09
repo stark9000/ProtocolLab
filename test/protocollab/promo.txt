@@ -1,0 +1,34 @@
+# The words on screen in PromoPlay's video. Edit them freely: name = text.
+# Lines starting with # are notes. A missing line uses the built-in words.
+
+hook1 = What does a byte look like on a wire?
+hook2 = Let's look.
+
+scope = See every bit
+scope2 = Step through the waveform, bit by bit, like a real scope
+
+protocols = 20 protocols built in
+protocols2 = UART, I2C, SPI, CAN, USB, 1-Wire, infrared, LED strips...
+
+lessons = 18 game-like lessons
+lessons2 = Stars, badges and quick questions
+
+hand = Be the transmitter
+hand2 = Drive the wire yourself, slot by slot
+
+faults = Break it on purpose
+faults2 = Glitches, noise, clock errors, CAN error frames
+
+designer = Design your own protocol
+designer2 = Fields, timing and checks, without writing code
+
+capture = Decode real recordings
+capture2 = VCD and CSV from PulseView, Saleae Logic and more
+
+end1 = Protocol Lab
+end2 = Learn and design digital protocols
+end3 = Free and open source
+# put the project's GitHub address here once it has one
+end4 = github.com/stark9000/ProtocolLab
+end5 = Sponsored by digimetz
+end6 = digimetz.com

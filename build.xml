@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Protocol Lab - learn and design digital protocols on a virtual oscilloscope.
+  Copyright 2026 Saliya Ruchiranga. Sponsored by digimetz (https://digimetz.com).
+  Licensed under the Apache License, Version 2.0; see the LICENSE and NOTICE files.
+-->
+<project name="ProtocolLab" default="default" basedir=".">
+    <description>Builds, tests, and runs the project Protocol Lab.</description>
+    <import file="nbproject/build-impl.xml"/>
+    <!-- LICENSE and NOTICE go inside the jar (META-INF), as the Apache License asks -->
+    <target name="-post-compile">
+        <copy todir="${build.classes.dir}/META-INF" file="LICENSE"/>
+        <copy todir="${build.classes.dir}/META-INF" file="NOTICE"/>
+    </target>
+</project>

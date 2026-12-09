@@ -1,0 +1,43 @@
+// Protocol Lab signature: 3fde09f18078d05c3cffcfaad4f5ee82
+// SPI mode 3 (CPOL = 1, CPHA = 1): clock idles high, data changes on the falling edge and is sampled on the rising edge.
+{
+  "formatVersion": 1,
+  "name": "SPI mode 3",
+  "description": "Synchronous serial with a clock driven by the master. Every clock pulse moves one bit in each direction at the same time: master to slave on MOSI, slave to master on MISO. CS low selects the slave. Mode 3 (CPOL = 1, CPHA = 1): the clock idles high, data changes on the falling edge and is sampled on the rising edge. Compare it with mode 0: the bits are the same, only the clock is different.",
+  "example": "# read a flash chip ID: send 0x9F, the chip answers on MISO\nMOSI=0x9F,0x00,0x00,0x00 MISO=0xFF,0xEF,0x40,0x18",
+  "roles": ["master", "slave"],
+  "lines": [
+    { "name": "CS",   "drive": "pushpull", "idle": 1, "owner": "master", "color": "#FFB74D" },
+    { "name": "SCK",  "drive": "pushpull", "idle": 1, "owner": "master", "color": "#E0E0E0" },
+    { "name": "MOSI", "drive": "pushpull", "idle": 0, "owner": "master", "color": "#81C784" },
+    { "name": "MISO", "drive": "pushpull", "idle": 0, "owner": "slave",  "color": "#BA68C8" }
+  ],
+  "timing": { "bitRate": 1000000, "frameGap": 2 },
+  "electrical": { "supply": 3.3, "capacitance": 20 },
+  "encoding": { "type": "clocked", "clock": "SCK", "clockBy": "master",
+                "sampleEdge": "rising", "clockAfterBit": 1 },
+  "conditions": {
+    "SELECT": {
+      "caption": "The master pulls CS low to select the slave. The slave now listens to SCK and drives MISO.",
+      "steps": [ { "set": "CS", "to": 0, "hold": 0.5, "label": "CS low" } ]
+    },
+    "DESELECT": {
+      "caption": "The master raises CS: the transfer is over and the slave stops listening.",
+      "steps": [ { "set": "CS", "to": 1, "hold": 0.5, "label": "CS high" } ]
+    }
+  },
+  "frame": [
+    { "cond": "SELECT" },
+    { "repeat": "bytes", "count": "auto",
+      "caption": "One byte each way per 8 clocks.",
+      "steps": [
+        { "field": "BYTE", "width": 8, "order": "msb",
+          "caption": "Both shift registers swap one bit on every clock: MOSI carries the master's bit, MISO the slave's.",
+          "lanes": [
+            { "name": "MOSI", "line": "MOSI", "by": "master" },
+            { "name": "MISO", "line": "MISO", "by": "slave", "default": "0xFF" }
+          ] }
+      ] },
+    { "cond": "DESELECT" }
+  ]
+}
